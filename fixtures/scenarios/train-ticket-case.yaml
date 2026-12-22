@@ -1,6 +1,7 @@
 # Real-world case study scenario: train-ticket (38 services).
 #
-# This is a META-scenario: it pins the architect inputs for the study's "Real-World Case Study". It does NOT re-declare the 38-service call graph: that lives in
+# This is a META-scenario: it pins the architect inputs for the study's "Real-World Case Study".
+# It does NOT re-declare the 38-service call graph: that lives in
 # fixtures/topology/train-ticket.yaml (the documented static topology, also obtainable live from
 # Datadog APM). The executable source of truth for the numbers is scripts/case_study.py, which
 # runs this exact configuration through the pipeline for both v1 and v2.
