@@ -1,10 +1,16 @@
 # slacheck
 
-`slacheck` verifies whether the availability objective an entrypoint promises can actually be met by the services it calls, and computes the exact availability threshold each dependency needs to make the commitment hold.
+A service cannot promise more uptime than the services it needs can deliver. `slacheck` checks that before you commit to a figure.
+
+You give it the services, how often each one is up, and who calls whom. It tells you whether your availability objective (an SLO such as "99.94% of requests succeed") can be met, and if not, how much each dependency has to improve.
+
+Wassim Badraoui wrote it during an internship at Devoteam (Devoteam Research), as the sole developer, and is a co-author of the research that goes with it.
 
 ![slacheck rejects a 99.94% target on a seven-service shop, names the fix, and passes after it is applied](showcase/demo.gif)
 
-Sloth, Pyrra and OpenSLO validate single-service objectives and generate Prometheus rules. `slacheck` runs upstream on the call graph to verify feasibility: it compiles required calls and fallbacks into one reduced ordered binary decision diagram (BDD), counts shared dependencies once, solves exact single-service thresholds in closed form, and exports valid objectives to Sloth, Pyrra or OpenSLO via `slacheck export`.
+Sloth, Pyrra and OpenSLO describe one objective per service and do not see who calls whom. `slacheck` runs before them: it reads the call graph, counts a shared dependency once, computes the exact availability each dependency must reach, and then exports the objectives to those tools. It does the calculation with a binary decision diagram (BDD), a compact form of every up/down combination.
+
+Measured on synthetic graphs and on public call graphs with randomly assigned availabilities. An infeasible case is an objective the dependencies cannot meet.
 
 | Method | Held-out: infeasible found | Held-out: false positives | Held-out: exact thresholds | All 72 graphs: infeasible found | Public call graphs: infeasible found |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -12,13 +18,15 @@ Sloth, Pyrra and OpenSLO validate single-service objectives and generate Prometh
 | Hand error-budget worksheet | 19/19 | 0 | not computed | 34/34, 4 false positives | 108/108 |
 | slacheck v2 (conservative composition) | 14/19 | 0 | 0/343 | 29/34, 8 false positives | 108/108, 16 false positives |
 
-The held-out and 72-graph columns come from `make bench` ([results](benchmarks/results.md)); the public call-graph column comes from `make bench-extended` ([results](benchmarks/extended.md)).
+The held-out and 72-graph columns come from `make bench` ([results](benchmarks/results.md)); the public call-graph column comes from `make bench-extended` ([results](benchmarks/extended.md)). In the public graphs every call is required, so a hand worksheet finds the same 108 cases. What `slacheck` adds there is the exact threshold of each service and a cheaper [joint repair](docs/repair.md). "slacheck v2" is the earlier method from the research study.
 
 ## Quickstart
 
+Python 3.10 or later. No account or API key is needed.
+
 ```sh
 git clone https://github.com/Wassbdr/slacheck && cd slacheck
-python -m venv .venv && .venv/bin/python -m pip install .
+python3 -m venv .venv && .venv/bin/python -m pip install .
 .venv/bin/slacheck check examples/shop.yaml --slo 99.94
 ```
 
@@ -88,7 +96,7 @@ No release is tagged yet. Pin a commit SHA, or a version tag once one is publish
 | Hand error-budget worksheet | 19/19 | 19/19 | 15/15 | 15/19 | not computed |
 | slacheck v2 (conservative composition) | 14/19 | 14/14 | 15/15 | 15/23 | 0/712 |
 
-**Public call graphs & joint repair (`make bench-extended`).** Evaluated on 19 external graphs (Online Boutique, DeathStarBench social network & hotel reservation, Sock Shop, five Train Ticket entrypoints, and ten Alibaba 2021/2022 microservice trace graphs; 108 infeasible commitments total), `slacheck` detects **108/108** infeasible targets with **0** false positives and matches **3,420/3,420** exact thresholds. Comparing `--joint-repair` against uniform error-budget splitting:
+**Public call graphs & joint repair (`make bench-extended`).** Evaluated on 19 external graphs (Online Boutique, DeathStarBench social network & hotel reservation, Sock Shop, five Train Ticket entrypoints, and ten Alibaba 2021/2022 microservice trace graphs; 108 infeasible commitments total), `slacheck` detects **108/108** infeasible targets with **0** false positives and matches **3,420/3,420** exact thresholds. The public projects give the call graphs but no availability figures: each service gets one of three cloud availability tiers at random, with fixed seeds, and every observed call is treated as required ([protocol](benchmarks/README.md#slo-assignment-protocol)). Comparing `--joint-repair` against uniform error-budget splitting:
 
 | Dataset | Infeasible | Solver cheaper | Proven minimal | Best found, largest gap | Median worksheet cost / solver cost |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -101,6 +109,7 @@ No release is tagged yet. Pin a commit SHA, or a version tag once one is publish
 ## Limits
 
 - Exactness holds relative to the declared model: distinct services fail independently unless grouped in `common_causes`, and a declared common cause takes all members down together (partial correlation is not modelled).
+- `slacheck` does not measure availability: you provide it, and the verdict is only as good as those figures.
 - Trace imports treat every observed call as required and cannot infer silent fallbacks; review imported topologies before enforcing gates.
 - Cycles and graphs exceeding the 100,000 BDD node cap are rejected with an explicit split message.
 - On 3/34 synthetic joint-repair cases, branch-and-bound hits its 200,000-evaluation cap and reports the best repair found alongside its proven lower-bound gap (at most 4.4%).
@@ -111,11 +120,11 @@ No release is tagged yet. Pin a commit SHA, or a version tag once one is publish
 python -m pip install -e '.[dev,docs]'
 make check docs                  # ruff, mypy, pytest, mkdocs --strict
 make bench-tools bench           # benchmarks/results.md
-make bench-data bench-extended   # benchmarks/extended.md
-make eval                        # v1/v2 table from the ISSRE 2026 industry-session study
+make bench-data bench-extended   # benchmarks/extended.md (downloads 385 MB of Alibaba traces)
+make eval                        # fault-detection table of the research study
 ```
 
-`make eval` reproduces 67/113 detections for `v1` and 113/113 for `v2`, and `python scripts/realistic_study.py` reproduces 8/200 (4.0%) and 179/200 (89.5%) on a synthetic population. These are injected-fault results from the accompanying study presented in the ISSRE 2026 industry session, not production false-alarm rates (see [study mapping](docs/paper_mapping.md)).
+`make eval` uses faults built into synthetic data, so its counts are not production detection rates. The [study mapping](docs/paper_mapping.md) says what each study figure measures. The work was presented in the ISSRE 2026 industry session; it is not a published paper.
 
 ## License
 
