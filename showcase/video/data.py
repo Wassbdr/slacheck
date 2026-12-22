@@ -11,7 +11,7 @@ METHODS = ["slacheck independent", "Hand error budget", "slacheck v2", "Sloth", 
 LABELS = {
     "slacheck independent": "slacheck",
     "Hand error budget": "Hand worksheet",
-    "slacheck v2": "slacheck paper v2",
+    "slacheck v2": "slacheck v2",
     "Sloth": "Sloth",
     "Pyrra": "Pyrra",
     "OpenSLO": "OpenSLO oslo",
