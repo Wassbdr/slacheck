@@ -25,11 +25,10 @@ publication via `slacheck publish --source live`. Notes worth keeping:
 - **Why the paper uses declared topology.** APM only records edges exercised during the observation
   window, and several heavy endpoints time out under load, so live per-service metrics are noisy. The
   reproducible case-study numbers therefore come from the declared topology
-  (`fixtures/topology/train-ticket.yaml`) with fixture metrics; the JSON in `fixtures/datadog_live/`
-  is provenance that the topology is discovered automatically, not hand-written.
+  (`fixtures/topology/train-ticket.yaml`) with fixture metrics. Live captures are not committed.
 
-Operational steps for pointing this at another org (traffic generation, scopes) are in
-`live_unblock.md`.
+To use another Datadog organisation, add the scopes below to the application key, send traffic to
+the application so APM records edges, then run `slacheck doctor`.
 
 ## Required app-key scopes
 
