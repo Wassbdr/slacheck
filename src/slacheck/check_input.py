@@ -41,8 +41,8 @@ def _availability(value: Any, key: str) -> float | None:
     raise ValueError(f"set {key} to an availability percentage.")
 
 
-def load_check_input(path: Path) -> tuple[AvailabilityTopology, float | None]:
-    with path.open(encoding="utf-8") as source:
+def load_check_input(path: str | Path) -> tuple[AvailabilityTopology, float | None]:
+    with Path(path).open(encoding="utf-8") as source:
         raw = _mapping(yaml.load(source, Loader=_LOADER), "the topology")
     entrypoint = _name(raw.get("entrypoint"), "entrypoint")
     availability = {}
