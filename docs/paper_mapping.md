@@ -2,8 +2,7 @@
 
 Maps the accompanying study *"What SLA Can I Commit To?"* to slacheck modules. Wassim Badraoui is a
 co-author of this research. It was presented in the ISSRE 2026 industry session. It is not a
-published paper: the 5-page article was not accepted, and its manuscript is not in this repository.
-The `§` numbers below refer to that manuscript.
+published paper. The `§` numbers below refer to its manuscript, which is not included here.
 
 The study presents one method, the **full method**, and compares it with an **ablated baseline**
 (series aggregation, uniform decomposition, no reconfiguration model).
