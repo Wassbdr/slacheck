@@ -14,6 +14,9 @@ from PIL import Image, ImageDraw, ImageFont
 from theme import ACCENT, BG, INK, LINE, MONO_REGULAR, MUTED, PANEL, SANS_MEDIUM, SANS_SEMIBOLD, rgb
 
 SRC_W, SRC_H, PADDING = 2560, 1440, 60
+# VHS 2.0.1 centres a 28-row grid of 46 px rows inside the padding, so text starts at (80, 76).
+# Map that grid back to the padded area, where the boxes below expect it.
+GRID = f"format=rgb24,crop=2498:1405:22:17,scale={SRC_W}:{SRC_H}:flags=lanczos"
 
 
 def ease(x: float) -> float:
@@ -32,7 +35,7 @@ class Capture:
     def __init__(self, directory: Path, name: str) -> None:
         raw = subprocess.run(
             ["ffmpeg", "-loglevel", "error", "-i", str(directory / f"{name}.mp4"),
-             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+             "-vf", GRID, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
             check=True, capture_output=True,
         ).stdout
         frames = np.frombuffer(raw, np.uint8).reshape(-1, SRC_H, SRC_W, 3)
