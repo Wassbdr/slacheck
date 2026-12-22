@@ -45,16 +45,16 @@ class Capture:
         self.rows = [screen for screen in screens if screen.strip()][-1].split("\n")
         self.pitch = (SRC_H - 2 * PADDING) / len(self.rows)
         used = [i for i, row in enumerate(self.rows) if row.strip()]
-        ink = np.nonzero((np.abs(frames[-1].astype(int) - rgb(BG)).sum(axis=2) > 60).any(axis=0))[0]
+        ink = np.nonzero((np.abs(frames[-1].astype(np.int16) - np.int16(rgb(BG))).sum(axis=2) > 60).any(axis=0))[0]
         longest = max(len(self.rows[i].rstrip()) for i in used)
         self.char = (ink[-1] + 1 - PADDING) / longest
         typed = 1
         while self.rows[typed].startswith(">"):
             typed += 1
         below = PADDING + int(self.pitch * typed) + 6
-        background = np.array(rgb(BG), int)
+        background = np.int16(rgb(BG))
         blank = [
-            not (np.abs(frame[below:].astype(int) - background).sum(axis=2) > 60).any()
+            not (np.abs(frame[below:].astype(np.int16) - background).sum(axis=2) > 60).any()
             for frame in frames
         ]
         output = max(i for i, empty in enumerate(blank) if empty) + 1
