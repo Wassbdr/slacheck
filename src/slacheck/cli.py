@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 import typer
 import yaml
 
+from slacheck import __version__
 from slacheck.availability import (
     AvailabilityCheck,
     ServiceImprovement,
@@ -48,6 +49,23 @@ if TYPE_CHECKING:
     from slacheck.pipeline import AnalysisResult
 
 app = typer.Typer(add_completion=False, help="Check service-level commitments.")
+
+
+def _print_version(show: bool) -> None:
+    if show:
+        typer.echo(f"slacheck {__version__}")
+        raise typer.Exit
+
+
+@app.callback()
+def _root(
+    version: bool = typer.Option(
+        False, "--version", callback=_print_version, is_eager=True,
+        help="Show the version and exit.",
+    ),
+) -> None:
+    pass
+
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _REPO_EVAL = _REPO_ROOT / "fixtures" / "eval"
