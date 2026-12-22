@@ -40,11 +40,14 @@ permissions:
   security-events: write
 steps:
   - uses: actions/checkout@v4
-  - uses: Wassbdr/slacheck@v0.3.0
+  - uses: Wassbdr/slacheck@master
     with:
       topology: topology.yaml
       category: slacheck/topology
 ```
+
+No release is tagged yet. Pin a commit SHA, or a version tag once one is
+published.
 
 Give each topology its own `category`; uploads with the same category
 replace each other. Pull requests from forks cannot upload, so set
