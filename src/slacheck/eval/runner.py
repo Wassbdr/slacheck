@@ -152,12 +152,11 @@ def format_table(report: EvalReport, paper_version: str) -> str:
 
 
 def format_latex(v1: EvalReport, v2: EvalReport) -> str:
-    """Render the paper's Table I (``tab:eval``) from live detection counts.
+    """Render the study's fault-detection table (``tab:eval``) from live detection counts.
 
-    The code is the single source of truth for this table: the output is meant to be pasted
-    verbatim into ``issre_paper.tex``. It therefore matches the paper's framing exactly :
-    columns are the ablated **Baseline** (v1) and the **Full** method (v2), not "v1/v2": and
-    includes the injected/detected **Total** row. Regenerate with ``slacheck eval --both --latex``.
+    Columns are the ablated **Baseline** (v1) and the **Full** method (v2), with the
+    injected/detected **Total** row. The output is pinned in ``tests/golden/eval_table.tex``.
+    Regenerate with ``slacheck eval --both --latex``.
     """
     rows = []
     total_inj = total_d1 = total_d2 = 0
