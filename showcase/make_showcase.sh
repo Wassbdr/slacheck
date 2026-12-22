@@ -2,7 +2,7 @@
 # Rebuild the showcase from measured results.
 #   make_showcase.sh           poster, diagram, metadata
 #   make_showcase.sh --video   also the hero GIF and the three videos
-# Pinned tools: VHS 0.10.0, ttyd 1.7.7, FFmpeg 4.4, Manim Community 0.19.0,
+# Pinned tools: VHS 2.0.1, ttyd 1.7.7, FFmpeg 4.4, Manim Community 0.19.0,
 # IBM Plex 6.4 fonts (OFL 1.1, in showcase/video/fonts). Manim needs the cairo
 # and pango development packages.
 set -euo pipefail
@@ -20,7 +20,7 @@ for tool in "${tools[@]}"; do
   command -v "$tool" >/dev/null || { echo "Install $tool and put it on PATH." >&2; exit 1; }
 done
 if [[ $VIDEO == 1 ]]; then
-  [[ "$(vhs --version)" == *0.10.0* ]] || { echo "VHS 0.10.0 is required." >&2; exit 1; }
+  [[ "$(vhs --version)" == *2.0.1* ]] || { echo "VHS 2.0.1 is required." >&2; exit 1; }
 fi
 
 [ -d "$DEMO_VENV" ] || python3 -m venv "$DEMO_VENV"
