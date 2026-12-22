@@ -11,7 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Wassbdr/slacheck@v0.3.0
+      # No release is tagged yet: pin a commit SHA, or a version tag once published.
+      - uses: Wassbdr/slacheck@master
         with:
           topology: examples/shop-openslo.yaml
           graph: examples/shop.yaml

@@ -64,10 +64,17 @@ print(check.achievable_pct, check.thresholds_pct["payment"])
 Gate pull requests with the [composite GitHub Action](action.yml) (exercised in [`availability.yml`](.github/workflows/availability.yml)):
 
 ```yaml
-- uses: Wassbdr/slacheck@v0.3.0
-  with:
-    topology: topology.yaml
+permissions:
+  contents: read
+  security-events: write   # to upload the SARIF report
+steps:
+  - uses: actions/checkout@v4
+  - uses: Wassbdr/slacheck@master
+    with:
+      topology: topology.yaml
 ```
+
+No release is tagged yet. Pin a commit SHA, or a version tag once one is published.
 
 ## Benchmarks
 
