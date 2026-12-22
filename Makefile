@@ -1,10 +1,10 @@
 # slacheck: reproducibility and quality targets.
 # No Datadog credentials required. Thin wrappers over the scripts and the
-# CLI so the paper's numbers, figures, and checks are one command each. See docs/paper_mapping.md.
+# CLI so the study's numbers, figures, and checks are one command each. See docs/paper_mapping.md.
 
 PY ?= python
 
-.PHONY: help check test lint types eval bench bench-tools bench-data bench-extended dist docs showcase figures reproduce paper clean-paper
+.PHONY: help check test lint types eval bench bench-tools bench-data bench-extended dist docs showcase figures reproduce
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -21,7 +21,7 @@ lint:  ## Ruff lint
 types:  ## mypy type-check
 	mypy
 
-eval:  ## Print Table I (tab:eval) as LaTeX, regenerated from the code
+eval:  ## Print the fault-detection table as LaTeX, regenerated from the code
 	$(PY) -m slacheck.cli eval --both --latex
 
 bench:  ## Compare topology checks and any installed reference tools
@@ -45,20 +45,8 @@ docs:  ## Build the documentation with link checks
 showcase:  ## Rebuild showcase media and results
 	bash showcase/make_showcase.sh
 
-reproduce:  ## Reproduce every paper number + figure offline (datasets -> tables -> figures)
+reproduce:  ## Reproduce the study's numbers and figures offline (datasets -> tables -> figures)
 	$(PY) scripts/reproduce_paper.py
 
-figures:  ## Regenerate figures/*.pdf from the evaluation code paths
+figures:  ## Generate figures/*.pdf from the evaluation code paths
 	$(PY) scripts/gen_figures.py
-
-paper: issre_paper.pdf  ## Compile issre_paper.tex (needs a LaTeX toolchain)
-
-issre_paper.pdf: issre_paper.tex refs.bib $(wildcard figures/*.pdf)
-	pdflatex -interaction=nonstopmode issre_paper.tex
-	bibtex issre_paper
-	pdflatex -interaction=nonstopmode issre_paper.tex
-	pdflatex -interaction=nonstopmode issre_paper.tex
-
-clean-paper:  ## Remove LaTeX build artifacts (keeps issre_paper.pdf)
-	rm -f issre_paper.aux issre_paper.bbl issre_paper.blg issre_paper.log \
-		issre_paper.out issre_paper.toc issre_paper.synctex.gz

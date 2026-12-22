@@ -49,18 +49,15 @@ def test_latex_table_is_paper_ready():
     assert "\\textbf{113} & \\textbf{67} & \\textbf{113}" in latex
 
 
-def test_latex_table_matches_the_paper_verbatim():
-    """The generated table must equal the tab:eval block in issre_paper.tex byte-for-byte.
+def test_latex_table_matches_the_reference_verbatim():
+    """The generated table must equal tests/golden/eval_table.tex byte-for-byte.
 
-    This locks the promise that ``slacheck eval --both --latex`` regenerates the paper's
-    table: if the code's counts or the table shape drift from the paper, this fails.
+    The file is the fault-detection table of the accompanying study: if the code's
+    counts or the table shape drift from it, this fails.
     """
     from slacheck.eval.runner import format_latex
 
-    paper = (Path(__file__).resolve().parents[1] / "issre_paper.tex").read_text()
-    start = paper.index("\\begin{table}[htbp]\n\\caption{Fault detection across scenario")
-    end = paper.index("\\end{table}", start) + len("\\end{table}")
-    paper_block = paper[start:end]
+    reference = (Path(__file__).resolve().parent / "golden" / "eval_table.tex").read_text()
 
     generated = format_latex(run_eval(DATASET, "v1"), run_eval(DATASET, "v2"))
-    assert generated == paper_block
+    assert generated + "\n" == reference
