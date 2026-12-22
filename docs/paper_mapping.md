@@ -33,7 +33,8 @@ result as a Datadog dashboard.
 >   headline, detailed below.
 > - `sweep_study.py` → §V-C position sweep (Fig. detection_sweep): defuses the "tautology" critique.
 > - `indep_study.py` → §V-C independent-distribution rate (100% vs 89.0%, unconstructed measurement).
-> - `gamma_study.py` → §III-B safety-margin sensitivity (Fig. gamma_sensitivity, A* = 99.70%).
+> - `gamma_study.py` → §III-B safety-margin sensitivity (Fig. gamma_sensitivity: A* = 99.70% without margin, 99.58% at k=0 where
+>   the tier floors still apply).
 >
 > The live Datadog loop has been exercised end-to-end (topology discovery, live latencies, dashboard
 > publication: study §IV). `datadog_api_catalog.md` lists the endpoints and scopes.
