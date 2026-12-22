@@ -48,8 +48,6 @@ Three capabilities build on the same diagram:
 
 ## CLI, Python API and GitHub Action
 
-[![Demo video still: slacheck output for the infeasible shop target](showcase/stills/demo.png)](showcase/videos/demo.mp4)
-
 ```sh
 slacheck check topology.yaml --slo 99.95                  # text; exit 0 feasible, 1 infeasible, 2 invalid input
 slacheck check topology.yaml --format json                # machine-readable JSON
