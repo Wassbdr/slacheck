@@ -24,6 +24,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
   DeathStarBench, Train Ticket, Sock Shop and the Alibaba traces, a joint repair
   benchmark against a hand worksheet, and a common-cause case.
 - Add `make dist`, a build and upload rehearsal that does not publish.
+- Add `slacheck --version`.
 
 ## 0.2.0
 
