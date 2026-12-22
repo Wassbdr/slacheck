@@ -33,12 +33,14 @@ class Capture:
     """Frames and final screen text of one recorded command."""
 
     def __init__(self, directory: Path, name: str) -> None:
-        raw = subprocess.run(
-            ["ffmpeg", "-loglevel", "error", "-i", str(directory / f"{name}.mp4"),
-             "-vf", GRID, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-            check=True, capture_output=True,
-        ).stdout
-        frames = np.frombuffer(raw, np.uint8).reshape(-1, SRC_H, SRC_W, 3)
+        # Decoded frames take several gigabytes, so they stay on disk and are paged in as needed.
+        raw = directory / f"{name}.raw"
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(directory / f"{name}.mp4"),
+             "-vf", GRID, "-f", "rawvideo", "-pix_fmt", "rgb24", str(raw)],
+            check=True,
+        )
+        frames = np.memmap(raw, np.uint8, mode="r").reshape(-1, SRC_H, SRC_W, 3)
         screens = re.split(r"\n─+\n", (directory / f"{name}.txt").read_text())
         self.rows = [screen for screen in screens if screen.strip()][-1].split("\n")
         self.pitch = (SRC_H - 2 * PADDING) / len(self.rows)
