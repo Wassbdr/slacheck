@@ -280,7 +280,7 @@ def record(
     if failed:
         typer.secho(
             "Some endpoints were denied: grant the app key the scopes in "
-            "docs/datadog_api_catalog.md ('Access checklist') and re-run.",
+            "docs/datadog_api_catalog.md ('Required app-key scopes') and re-run.",
             fg=typer.colors.YELLOW,
         )
 
