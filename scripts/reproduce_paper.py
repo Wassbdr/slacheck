@@ -1,16 +1,13 @@
-"""Reproduce every empirical number and figure in issre_paper.tex: offline, no credentials.
+"""Reproduce the numbers and figures of the accompanying study: offline, no credentials.
 
-This is the "one button" the paper promises: each headline number is the output of a script, and
-this driver runs them in dependency order and echoes what the paper claims next to what the code
-produces. Nothing here recomputes the numbers itself: it orchestrates the existing scripts and
-`slacheck eval` so there is a single command a reviewer can run:
+This driver runs the study scripts in dependency order and prints the value the study reports
+next to what the code produces. It only orchestrates the existing scripts and `slacheck eval`:
 
     python scripts/reproduce_paper.py            # everything (datasets → tables → figures)
     python scripts/reproduce_paper.py --fast     # skip figure rendering (no matplotlib)
     python scripts/reproduce_paper.py --n 500    # larger realistic population (default 200)
 
-Exit code is non-zero if any step fails, so it doubles as a CI smoke test that the paper stays in
-sync with the code. See docs/paper_mapping.md for the section↔script map.
+Exit code is non-zero if any step fails. See docs/paper_mapping.md for the section↔script map.
 """
 
 from __future__ import annotations
@@ -26,8 +23,8 @@ PY = sys.executable
 
 
 def _run(label: str, argv: list[str], claim: str) -> None:
-    """Run one reproduction step, streaming its output, and annotate what the paper claims."""
-    print(f"\n{'=' * 78}\n▶ {label}\n  paper claims: {claim}\n{'-' * 78}")
+    """Run one reproduction step, streaming its output, and annotate what the study reports."""
+    print(f"\n{'=' * 78}\n▶ {label}\n  study reports: {claim}\n{'-' * 78}")
     t0 = time.monotonic()
     proc = subprocess.run(argv, cwd=REPO)
     dt = time.monotonic() - t0
@@ -38,7 +35,7 @@ def _run(label: str, argv: list[str], claim: str) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Reproduce all paper numbers/figures offline.")
+    ap = argparse.ArgumentParser(description="Reproduce the study's numbers and figures offline.")
     ap.add_argument("--n", type=int, default=200, help="realistic population size (default 200)")
     ap.add_argument("--fast", action="store_true", help="skip figure rendering (no matplotlib)")
     args = ap.parse_args()
@@ -109,7 +106,7 @@ def main() -> None:
             "detection_sweep, gamma_sensitivity.",
         )
 
-    print(f"\n{'=' * 78}\n✓ All paper numbers reproduced. See issre_paper.tex + figures/.\n")
+    print(f"\n{'=' * 78}\n✓ All steps ran.\n")
 
 
 if __name__ == "__main__":
