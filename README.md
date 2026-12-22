@@ -4,7 +4,7 @@ A service cannot promise more uptime than the services it needs can deliver. `sl
 
 You give it the services, how often each one is up, and who calls whom. It tells you whether your availability objective (an SLO such as "99.94% of requests succeed") can be met, and if not, how much each dependency has to improve.
 
-Wassim Badraoui wrote it during an internship at Devoteam (Devoteam Research), as the sole developer, and is a co-author of the research that goes with it.
+Wassim Badraoui wrote it during an internship at Devoteam (Devoteam Research), as the sole developer, and is a co-author of the research that goes with it. The tool is used internally at Devoteam.
 
 ![slacheck rejects a 99.94% target on a seven-service shop, names the fix, and passes after it is applied](showcase/demo.gif)
 
@@ -117,6 +117,7 @@ No release is tagged yet. Pin a commit SHA, or a version tag once one is publish
 ## Reproduce
 
 ```sh
+source .venv/bin/activate        # the environment from the quickstart
 python -m pip install -e '.[dev,docs]'
 make check docs                  # ruff, mypy, pytest, mkdocs --strict
 make bench-tools bench           # benchmarks/results.md
