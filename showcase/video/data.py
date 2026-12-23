@@ -7,14 +7,11 @@ from pathlib import Path
 
 from theme import ROOT
 
-METHODS = ["slacheck independent", "Hand error budget", "slacheck v2", "Sloth", "Pyrra", "OpenSLO"]
+METHODS = ["slacheck independent", "Hand error budget", "slacheck v2"]
 LABELS = {
     "slacheck independent": "slacheck",
     "Hand error budget": "Hand worksheet",
     "slacheck v2": "slacheck v2",
-    "Sloth": "Sloth",
-    "Pyrra": "Pyrra",
-    "OpenSLO": "OpenSLO oslo",
 }
 
 

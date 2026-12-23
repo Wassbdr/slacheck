@@ -34,39 +34,6 @@
       "thresholds_total": null
     },
     {
-      "dataset": "Applications",
-      "method": "Sloth",
-      "found": 0,
-      "infeasible": 59,
-      "false_positives": 0,
-      "graphs": 9,
-      "commitments": 81,
-      "thresholds": null,
-      "thresholds_total": null
-    },
-    {
-      "dataset": "Applications",
-      "method": "Pyrra",
-      "found": 0,
-      "infeasible": 59,
-      "false_positives": 0,
-      "graphs": 9,
-      "commitments": 81,
-      "thresholds": null,
-      "thresholds_total": null
-    },
-    {
-      "dataset": "Applications",
-      "method": "OpenSLO",
-      "found": 0,
-      "infeasible": 59,
-      "false_positives": 0,
-      "graphs": 9,
-      "commitments": 81,
-      "thresholds": null,
-      "thresholds_total": null
-    },
-    {
       "dataset": "Alibaba traces",
       "method": "slacheck independent",
       "found": 49,
@@ -92,39 +59,6 @@
       "dataset": "Alibaba traces",
       "method": "Hand error budget",
       "found": 49,
-      "infeasible": 49,
-      "false_positives": 0,
-      "graphs": 10,
-      "commitments": 90,
-      "thresholds": null,
-      "thresholds_total": null
-    },
-    {
-      "dataset": "Alibaba traces",
-      "method": "Sloth",
-      "found": 0,
-      "infeasible": 49,
-      "false_positives": 0,
-      "graphs": 10,
-      "commitments": 90,
-      "thresholds": null,
-      "thresholds_total": null
-    },
-    {
-      "dataset": "Alibaba traces",
-      "method": "Pyrra",
-      "found": 0,
-      "infeasible": 49,
-      "false_positives": 0,
-      "graphs": 10,
-      "commitments": 90,
-      "thresholds": null,
-      "thresholds_total": null
-    },
-    {
-      "dataset": "Alibaba traces",
-      "method": "OpenSLO",
-      "found": 0,
       "infeasible": 49,
       "false_positives": 0,
       "graphs": 10,

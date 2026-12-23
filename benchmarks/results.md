@@ -16,9 +16,6 @@ Classification uses global commitment faults only, not v2 budget allocation faul
 | slacheck independent | 15/15 | 15/15 | 0 | 369/369 |
 | slacheck v2 | 15/15 | 15/23 | 8 | 0/369 |
 | Hand error budget | 15/15 | 15/19 | 4 | not computed |
-| Sloth | 0/15 | n/a | 0 | not computed |
-| Pyrra | 0/15 | n/a | 0 | not computed |
-| OpenSLO | 0/15 | n/a | 0 | not computed |
 
 
 ## Held-out
@@ -30,19 +27,14 @@ Classification uses global commitment faults only, not v2 budget allocation faul
 | slacheck independent | 19/19 | 19/19 | 0 | 343/343 |
 | slacheck v2 | 14/19 | 14/14 | 0 | 0/343 |
 | Hand error budget | 19/19 | 19/19 | 0 | not computed |
-| Sloth | 0/19 | n/a | 0 | not computed |
-| Pyrra | 0/19 | n/a | 0 | not computed |
-| OpenSLO | 0/19 | n/a | 0 | not computed |
 
 slacheck v2 missed: held-out-101-05, held-out-131-01, held-out-131-05, held-out-167-00, held-out-167-08.
 
 ## Runtime
 
 Milliseconds for 200 services, seven serial samples per graph. Python methods run
-in process on parsed inputs. CLI timings include process start and YAML reading,
-plus threshold output for slacheck or validation or rule generation for references.
-Reference manifests carry the same root objective and an SLI selector,
-not the graph or service availabilities.
+in process on parsed inputs. The CLI timing includes process start, YAML reading and
+threshold output.
 
 | Method | Execution | Development median / max | Held-out median / max |
 | --- | --- | ---: | ---: |
@@ -50,9 +42,6 @@ not the graph or service availabilities.
 | slacheck v2 | In process | 9.13 / 9.40 | 13.23 / 14.11 |
 | Hand error budget | In process | 1.65 / 1.78 | 2.08 / 2.27 |
 | slacheck independent CLI | CLI | 141.32 / 281.72 | 141.00 / 282.17 |
-| Sloth | CLI | 22.82 / 24.19 | 23.36 / 25.52 |
-| Pyrra | CLI | 14.11 / 14.53 | 14.26 / 16.28 |
-| OpenSLO | CLI | 4.31 / 5.15 | 4.27 / 4.99 |
 
 ## Iteration 1: model shared service states and solve conditional thresholds
 
