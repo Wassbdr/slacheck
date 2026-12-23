@@ -1,7 +1,7 @@
 # Availability benchmark
 
 Run `make bench` to write [results.md](results.md) and `make bench-faultree` to
-write `benchmarks/faultree.md`. No server is needed.
+write [faultree.md](faultree.md). No server is needed.
 
 - Development: the repository's Alibaba-inspired tree-like generator with
   occasional shared callees, seeds 11, 29 and 47.
