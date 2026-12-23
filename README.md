@@ -104,7 +104,9 @@ print(check.achievable_pct, check.thresholds_pct["payment"])
 | A safety study that starts from a fault tree: exclusive-or gates, uncertain probabilities | [faultree](https://github.com/jmateusms/faultree) or [SCRAM](https://github.com/rakhimov/scram) |
 | Measuring an SLO and raising alerts | [Sloth](https://github.com/slok/sloth), [Pyrra](https://github.com/pyrra-dev/pyrra) or your monitoring vendor. slacheck runs before them and writes their files. |
 
-faultree is the closest tool: it also computes the exact probability from a decision diagram, and it has a graphical interface. You write the fault tree yourself and finish the calculation. slacheck starts from the call graph and gives the verdict, the figure each service must reach and the repair. `make bench-faultree` runs both on the same graphs ([protocol](benchmarks/README.md)).
+faultree is the closest tool: it also computes the exact probability from a decision diagram, and it has a graphical interface. You write the fault tree yourself and finish the calculation. slacheck starts from the call graph and gives the verdict, the figure each service must reach and the repair.
+
+Both tools gave the exact answer in all 171 cases of [the comparison](benchmarks/faultree.md). Precision is therefore no reason to choose one over the other. On 100 services slacheck took 1.88 ms for the verdict and every threshold; faultree took 29.9 ms for the probability alone and 259 ms with what the thresholds need (medians, same machine).
 
 ## How it works
 
