@@ -34,6 +34,7 @@ SEEDS = {"development": (11, 29, 47), "held-out": (101, 131, 167)}
 class Result:
     infeasible: bool
     thresholds: dict[str, float | None] | None = None
+    failure: float | None = None  # of the entrypoint; only the oracle reports it
 
 
 @dataclass
@@ -131,7 +132,7 @@ def oracle(case: Case) -> Result:
             thresholds[name] = 0.0
         else:
             thresholds[name] = 100 * (down - budget) / (down - up)
-    return Result(math.fsum(failed) > budget, thresholds)
+    return Result(math.fsum(failed) > budget, thresholds, math.fsum(failed))
 
 
 def availability(graph: DependencyGraph, name: str) -> float:
