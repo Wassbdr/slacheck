@@ -25,6 +25,7 @@ from slacheck.models import (
     PaperVersion,
     ReconfigStrategy,
     SloValues,
+    refuse_quorum,
 )
 
 CATEGORIES = ("global_slo", "sub_slo", "reconfig")
@@ -58,9 +59,11 @@ def load_scenario(path: Path) -> dict:
             csp=c.get("csp"),
             slo=SloValues(**c["slo"]),
             csp_profile=CspProfile(**c["csp_profile"]) if c.get("csp_profile") else None,
+            quorum=c.get("quorum") or 1,
         )
         for c in raw["components"]
     }
+    refuse_quorum(components.values())
     graph = DependencyGraph(
         components=components,
         edges=[DependencyEdge(**e) for e in raw.get("edges", [])],

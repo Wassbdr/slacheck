@@ -12,7 +12,15 @@ from collections.abc import Sequence
 
 from slacheck.envelope.aggregate import compute_envelope
 from slacheck.envelope.decompose import decompose
-from slacheck.models import Component, Envelope, Fault, SloValues, Threshold, Verdict
+from slacheck.models import (
+    Component,
+    Envelope,
+    Fault,
+    SloValues,
+    Threshold,
+    Verdict,
+    refuse_quorum,
+)
 
 
 def detect_ascending(target: SloValues, envelope: Envelope) -> list[Fault]:
@@ -163,6 +171,7 @@ def evaluate(path: Sequence[Component], target: SloValues | None = None) -> Verd
     primary question, "what *can* I commit to?"). With a ``target`` it also flags ascending
     and descending over-commitment faults.
     """
+    refuse_quorum(path)
     envelope = compute_envelope(path)
     notes: list[str] = []
     if envelope.cost_eur_h is None:

@@ -29,6 +29,8 @@ class AvailabilityTopology:
     availability: Mapping[str, float | None]
     edges: list[tuple[str, str, str]]
     common_causes: Sequence[CommonCause] = ()
+    # Caller -> how many of its disjunctive callees must be up; 1 when not listed.
+    quorum: Mapping[str, int] = field(default_factory=dict)
 
     @classmethod
     def from_dependency_graph(cls, graph: DependencyGraph) -> AvailabilityTopology:
@@ -36,6 +38,8 @@ class AvailabilityTopology:
             graph.entrypoint,
             {name: comp.slo.availability_pct for name, comp in graph.components.items()},
             [(e.source, e.target, e.edge_type) for e in graph.edges],
+            quorum={name: comp.quorum for name, comp in graph.components.items()
+                    if comp.quorum > 1},
         )
 
 
@@ -157,6 +161,16 @@ class _DecisionDiagram:
             result = self.merge(required, result, member)
         return result
 
+    def at_least(self, count: int, members: list[int]) -> int:
+        """Up when at least count of the members are up."""
+        # reach[j]: at least j of the members seen so far are up. Every member only helps,
+        # so "m and reach[j - 1], or reach[j]" is the choice on m.
+        reach = [1] + [0] * count
+        for member in sorted(members, key=self.nodes.__getitem__, reverse=True):
+            for j in range(count, 0, -1):
+                reach[j] = self.merge(False, self.merge(True, member, reach[j - 1]), reach[j])
+        return reach[count]
+
     def failure_and_slopes(self, root: int, downtime: list[float]) -> tuple[float, list[float]]:
         failure = [1.0, 0.0]
         for v, down, up in self.nodes[2:]:
@@ -213,8 +227,25 @@ def _compile(topology: AvailabilityTopology) -> _Model:
             unknown = a if a not in required else b
             raise ValueError(f"declare edge endpoint {unknown!r} in components.")
         group = required if kind == "conjunctive" else fallback
-        group[a].append(b)
+        if b not in group[a]:
+            group[a].append(b)
         order.add(a, b)
+    for name, count in topology.quorum.items():
+        if name not in fallback:
+            raise ValueError(f"declare {name!r}, which sets a quorum, in components.")
+        size = len(fallback[name])
+        if not size:
+            if count == 1:  # the default, written out
+                continue
+            raise ValueError(
+                f"remove quorum from {name!r}, or set edge_type: disjunctive on the edges to "
+                "the services it counts."
+            )
+        if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= size:
+            raise ValueError(
+                f"set quorum of {name!r} to a whole number from 1 to {size}, the number of its "
+                "disjunctive callees."
+            )
     try:
         order.prepare()
     except CycleError as exc:
@@ -283,7 +314,9 @@ def _compile(topology: AvailabilityTopology) -> _Model:
                     *(roots[c] for c in required[name]),
                 ]
                 if fallback[name]:
-                    parts.append(diagram.group(False, [roots[c] for c in fallback[name]]))
+                    parts.append(diagram.at_least(
+                        topology.quorum.get(name, 1), [roots[c] for c in fallback[name]],
+                    ))
                 roots[name] = diagram.group(True, parts)
             order.done(*ready)
     except RecursionError as exc:
@@ -301,8 +334,8 @@ def check_availability(
 
     Distinct services have independent up/down states unless they share a
     common cause. Repeated references to one service use the same state. Each
-    caller needs every conjunctive callee and at least one disjunctive callee
-    if it has a disjunctive group.
+    caller needs every conjunctive callee and, if it has disjunctive callees,
+    as many of them as its quorum says (one by default).
 
     A common cause is one more up/down state that all its members need. Each
     declared service availability is the measured one, outages of its common
@@ -347,7 +380,7 @@ def check_availability(
     independent = None
     if model.causes:
         plain = _compile(AvailabilityTopology(
-            topology.entrypoint, topology.availability, topology.edges,
+            topology.entrypoint, topology.availability, topology.edges, quorum=topology.quorum,
         ))
         independent = 100 - 100 * plain.failure(plain.downtime)
     return AvailabilityCheck(

@@ -1,0 +1,25 @@
+# A database with three replicas that needs two of them to answer.
+#   slacheck check examples/quorum.yaml
+#
+# quorum: 2 on the caller counts its disjunctive callees. Without it, one is enough.
+
+entrypoint: api
+
+global_target:
+  availability_pct: 99.985
+
+components:
+  - name: api
+    quorum: 2
+    slo: { availability_pct: 99.99 }
+  - name: db-1
+    slo: { availability_pct: 99.5 }
+  - name: db-2
+    slo: { availability_pct: 99.5 }
+  - name: db-3
+    slo: { availability_pct: 99.5 }
+
+edges:
+  - { source: api, target: db-1, edge_type: disjunctive }
+  - { source: api, target: db-2, edge_type: disjunctive }
+  - { source: api, target: db-3, edge_type: disjunctive }
