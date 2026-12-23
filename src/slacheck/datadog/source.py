@@ -67,7 +67,7 @@ def get_source(
         settings = settings or Settings()
         if not settings.has_credentials:
             raise RuntimeError(
-                "Live source requires DD_API_KEY and DD_APP_KEY. Copy .env.example -> .env "
+                "Live source requires DD_API_KEY and DD_APP_KEY, in the environment or in a .env file "
                 "(see docs/datadog_api_catalog.md 'Required app-key scopes')."
             )
         return LiveClient(settings)

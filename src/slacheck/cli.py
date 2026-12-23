@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -72,6 +74,44 @@ _CUTS_SHOWN = 20
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _REPO_EVAL = _REPO_ROOT / "fixtures" / "eval"
 _EVAL_DATASET = _REPO_EVAL if _REPO_EVAL.is_dir() else Path(__file__).parent / "eval_fixtures"
+
+
+def _reason(exc: Exception, path: Path) -> str:
+    """What to fix in an input file, without the wording of the parser."""
+    if isinstance(exc, yaml.MarkedYAMLError) and exc.problem_mark is not None:
+        return f"fix the YAML syntax in {path}, line {exc.problem_mark.line + 1}."
+    if isinstance(exc, json.JSONDecodeError):
+        return f"{path} is not valid JSON, see line {exc.lineno}. Export the trace as JSON."
+    if isinstance(exc, (UnicodeDecodeError, yaml.YAMLError)):
+        return f"{path} is not a UTF-8 text file."
+    if isinstance(exc, KeyError):
+        return f"add {exc} to {path}."
+    if isinstance(exc, TypeError):
+        return f"set entrypoint, components and edges in {path}."
+    return str(exc)
+
+
+@contextmanager
+def _one_line_errors() -> Iterator[None]:
+    """Missing keys, unreachable servers and bad files end in one line and exit code 2."""
+    try:
+        yield
+    except (typer.Exit, typer.Abort):
+        raise
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").split(".")[0] != "datadog_api_client":
+            raise
+        message = 'install the Datadog client: pip install "slacheck[datadog]"'
+    except (RuntimeError, ValueError, OSError, yaml.YAMLError) as exc:
+        message = " ".join(str(exc).split())
+    except Exception as exc:
+        if type(exc).__module__.partition(".")[0] not in ("datadog_api_client", "urllib3"):
+            raise
+        message = f"the Datadog request failed: {' '.join(str(exc).split())[:300]}"
+    else:
+        return
+    typer.secho(f"Error: {message}", fg=typer.colors.RED, err=True)
+    raise typer.Exit(code=2)
 
 
 def _apply_cost_overrides(result: AnalysisResult, path_file: Path | None) -> None:
@@ -141,6 +181,7 @@ def _render(v: Verdict, entrypoint: str, constraint: str, paper_version: str) ->
 
 
 @app.command(name="analyze")
+@_one_line_errors()
 def analyze_cmd(
     entrypoint: str = typer.Option(..., "--entrypoint", "-e", help="Entrypoint service."),
     constraint: str = typer.Option("latency", "--constraint", "-c", help="latency | availability"),
@@ -198,6 +239,7 @@ def analyze_cmd(
 
 
 @app.command()
+@_one_line_errors()
 def publish(
     entrypoint: str = typer.Option(..., "--entrypoint", "-e"),
     constraint: str = typer.Option("latency", "--constraint", "-c"),
@@ -249,6 +291,7 @@ def publish(
 
 
 @app.command()
+@_one_line_errors()
 def record(
     out: Path = typer.Option(_REPO_ROOT / "fixtures" / "datadog", help="Output fixtures dir."),
 ) -> None:
@@ -432,7 +475,7 @@ def check(
             )
             cuts = None if cut_size is None else minimal_cut_sets(graph, cut_size)
         except (ValueError, OSError, yaml.YAMLError) as exc:
-            raise typer.BadParameter(str(exc)) from exc
+            raise typer.BadParameter(_reason(exc, graph_file or topology)) from exc
         if output_format is OutputFormat.text:
             _render_independent_check(result, repairs, precision)
             if want_joint and not result.feasible:
@@ -475,7 +518,8 @@ def check(
             )
     except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError) as exc:
         raise typer.BadParameter(
-            f"Could not load check input: {exc}. See examples/shop.yaml for the topology format."
+            f"Could not load check input: {_reason(exc, graph_file or topology).rstrip('.')}. "
+            "See examples/shop.yaml for the topology format."
         ) from exc
     overrides = {
         "availability_pct": slo,
@@ -694,7 +738,7 @@ def export(
             graph, result, rule_format, total_query, error_query, window, namespace,
         )
     except (ValueError, KeyError, IndexError, OSError, yaml.YAMLError) as exc:
-        raise typer.BadParameter(str(exc)) from exc
+        raise typer.BadParameter(_reason(exc, topology)) from exc
     output.mkdir(parents=True, exist_ok=True)
     for name, document in documents.items():
         (output / name).write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
@@ -713,7 +757,7 @@ def import_trace(
     try:
         graph = load_trace_graph(export, source, entrypoint)
     except (OSError, ValueError) as exc:
-        raise typer.BadParameter(str(exc)) from exc
+        raise typer.BadParameter(_reason(exc, export)) from exc
     typer.echo(yaml.safe_dump({
         "entrypoint": graph.entrypoint,
         "components": [
@@ -721,12 +765,6 @@ def import_trace(
         ],
         "edges": [edge.model_dump() for edge in graph.edges],
     }, sort_keys=False), nl=False)
-
-
-@app.command()
-def catalog() -> None:
-    """Where to read what Datadog exposes for slacheck."""
-    typer.echo("See docs/datadog_api_catalog.md: endpoints, metric→SLO conversions, and gaps.")
 
 
 if __name__ == "__main__":
