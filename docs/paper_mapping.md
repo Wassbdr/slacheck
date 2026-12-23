@@ -93,7 +93,7 @@ Three components UI/Auth/Stor, each 99.9% availability → envelope `100 − 3×
 | Reconfiguration sustainability (state machines + KB) | §III-D | `envelope/v2/reconfig.py`; `models.ReconfigStrategy`/`KnowledgeBase` |
 | Tool input (typed-edge YAML + margins + strategies) | §IV | `fixtures/scenarios/paper_example_v2.yaml` |
 | Evaluation Table I (10 / 60 / 43) | §V-A | `src/slacheck/eval/runner.py`, `fixtures/eval/`, `slacheck eval` |
-| Version dispatch |: | `envelope/dispatch.py`, `pipeline.analyze(paper_version=…)`, `--paper-version` |
+| Version dispatch |: | `pipeline.analyze(paper_version=…)`, `--paper-version` |
 
 ### v2 worked numbers (proven in tests)
 - conjunctive availability of three 99.9% = **99.7%** (== v1); disjunctive of two 99.9% = **99.9999%**.

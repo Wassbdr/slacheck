@@ -380,7 +380,7 @@ def eval_cmd(
     both: bool = typer.Option(False, help="Show v1 and v2 side by side."),
     latex: bool = typer.Option(False, help="Emit a paper-ready LaTeX table (v1 vs v2)."),
 ) -> None:
-    """Reproduce the paper's fault-detection Table I for v1 and/or v2."""
+    """Reproduce the study's fault-detection table for v1 and/or v2."""
     from slacheck.eval.runner import format_latex, format_table, run_eval
 
     if not any(dataset.glob("*/*.yaml")):

@@ -65,12 +65,3 @@ def test_components_carried_over():
     dep = project_to_dependency_graph(_g(), "UI")
     assert set(dep.components) == {"UI", "StorA", "StorB"}
     assert dep.entrypoint == "UI"
-
-
-def test_dispatch_requires_right_input():
-    from slacheck.envelope.dispatch import evaluate_versioned
-
-    with pytest.raises(ValueError):
-        evaluate_versioned(paper_version="v2", graph=None)
-    with pytest.raises(ValueError):
-        evaluate_versioned(paper_version="v1", path=None)
