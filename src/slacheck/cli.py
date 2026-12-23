@@ -39,6 +39,7 @@ from slacheck.check_output import (
     increase,
     sarif_report,
 )
+from slacheck.cutsets import CutSet, minimal_cut_sets
 from slacheck.graph.trace_import import TraceSource
 from slacheck.interop import ERRORS, TOTAL, RuleFormat, export_rules
 from slacheck.openslo import load_openslo_target
@@ -67,6 +68,7 @@ def _root(
     pass
 
 
+_CUTS_SHOWN = 20
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _REPO_EVAL = _REPO_ROOT / "fixtures" / "eval"
 _EVAL_DATASET = _REPO_EVAL if _REPO_EVAL.is_dir() else Path(__file__).parent / "eval_fixtures"
@@ -387,6 +389,10 @@ def check(
     want_joint: bool = typer.Option(
         False, "--joint-repair", help="Also report a least-cost repair across several services."
     ),
+    cut_size: int | None = typer.Option(
+        None, "--cut-sets", min=1, max=3,
+        help="Also list the outages, up to this many at once, that take the entrypoint down."
+    ),
 ) -> None:
     """Check a declared topology, or an OpenSLO availability target with --graph.
 
@@ -404,6 +410,8 @@ def check(
         raise typer.BadParameter("--improvement-costs requires the exact method.")
     if want_joint and not exact:
         raise typer.BadParameter("--joint-repair requires the exact method.")
+    if cut_size is not None and not exact:
+        raise typer.BadParameter("--cut-sets requires the exact method.")
     if exact:
         if max_latency_ms is not None or max_cost_eur_h is not None:
             raise typer.BadParameter("The exact method checks only availability; use --method v2.")
@@ -422,18 +430,23 @@ def check(
                 joint_repair(graph, goal_pct, costs)
                 if want_joint and not result.feasible else None
             )
+            cuts = None if cut_size is None else minimal_cut_sets(graph, cut_size)
         except (ValueError, OSError, yaml.YAMLError) as exc:
             raise typer.BadParameter(str(exc)) from exc
         if output_format is OutputFormat.text:
             _render_independent_check(result, repairs, precision)
             if want_joint and not result.feasible:
                 _render_joint_repair(joint, precision)
+            if cuts is not None:
+                _render_cut_sets(cuts, cut_size)
         elif output_format is OutputFormat.json:
             report = {"model": "independent", **asdict(result), "improvements": [
                 asdict(repair) for repair in repairs
             ]}
             if want_joint:
                 report["joint_repair"] = None if joint is None else asdict(joint)
+            if cuts is not None:
+                report["cut_sets"] = [asdict(cut) for cut in cuts]
             _write_check_json(graph.entrypoint, result.feasible, [report])
         else:
             findings = (
@@ -552,6 +565,17 @@ def _availability_finding(
 def _meets(achievable_pct: float, target_pct: float) -> bool:
     budget = (100 - target_pct) / 100
     return (100 - achievable_pct) / 100 <= budget + 8 * math.ulp(budget)
+
+
+def _render_cut_sets(cuts: list[CutSet], max_size: int | None) -> None:
+    if not cuts:
+        typer.echo(f"No set of {max_size} outages or fewer takes the entrypoint down.")
+        return
+    typer.echo("Outages that take the entrypoint down, with the chance of all at once:")
+    for cut in cuts[:_CUTS_SHOWN]:
+        typer.echo(f"  {' + '.join(cut.members)}: {100 * cut.probability:.3g}%")
+    if len(cuts) > _CUTS_SHOWN:
+        typer.echo(f"  and {len(cuts) - _CUTS_SHOWN} less likely; --format json lists them all")
 
 
 def _render_joint_repair(repair: Repair | None, precision: int = PRECISION) -> None:
