@@ -17,9 +17,6 @@ verdict and thresholds are the closed-form product over reachable services.
 | slacheck independent | 59/59 | 59/59 | 0 | 1386/1386 |
 | slacheck v2 | 59/59 | 59/74 | 15 | not computed |
 | Hand error budget | 59/59 | 59/59 | 0 | not computed |
-| Sloth | 0/59 | n/a | 0 | not computed |
-| Pyrra | 0/59 | n/a | 0 | not computed |
-| OpenSLO | 0/59 | n/a | 0 | not computed |
 
 ### Alibaba traces
 
@@ -30,9 +27,6 @@ verdict and thresholds are the closed-form product over reachable services.
 | slacheck independent | 49/49 | 49/49 | 0 | 2034/2034 |
 | slacheck v2 | 49/49 | 49/50 | 1 | not computed |
 | Hand error budget | 49/49 | 49/49 | 0 | not computed |
-| Sloth | 0/49 | n/a | 0 | not computed |
-| Pyrra | 0/49 | n/a | 0 | not computed |
-| OpenSLO | 0/49 | n/a | 0 | not computed |
 
 ## Joint repair
 

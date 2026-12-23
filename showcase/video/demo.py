@@ -13,7 +13,7 @@ from theme import REPO, SHOWCASE, VIDEOS
 def shots(hero: bool) -> list[Shot]:
     bench = benchmark()
     best = bench.scores["slacheck independent"]
-    tools = bench.scores["Sloth"]
+    sheet = bench.scores["Hand error budget"]
     _, check = shop()
     delivered = achievable(check.achievable_pct)
     payment = required(check.thresholds_pct["payment"])
@@ -93,7 +93,7 @@ def shots(hero: bool) -> list[Shot]:
             f"{best.found}/{best.infeasible} infeasible commitments found",
             [f"{best.false_positives} false positives, "
              f"{best.thresholds}/{best.thresholds_total} exact thresholds",
-             f"Sloth, Pyrra and OpenSLO oslo: {tools.found}/{tools.infeasible}",
+             f"Hand worksheet: {sheet.false_positives} false positives",
              f"{bench.graphs} seeded graphs, checked against exhaustive enumeration"],
             kicker="make bench", footer=REPO,
         )),
