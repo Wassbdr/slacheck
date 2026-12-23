@@ -188,7 +188,9 @@ def measure(name: str, group: list[Case], truth: Callable[[Case], Answer]) -> li
 def ms(value: float | None) -> str:
     if value is None:
         return "not computed"
-    return f"over {LIMIT_S} s" if math.isinf(value) else f"{value:.3g} ms"
+    if math.isinf(value):
+        return f"over {LIMIT_S} s"
+    return f"{value:.3g} ms" if value < 1000 else f"{value / 1000:.3g} s"
 
 
 def processor() -> str:
