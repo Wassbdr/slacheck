@@ -22,8 +22,19 @@ response. A missing observed edge is not evidence that a dependency is optional.
 
 Fill each `slo.availability_pct` and verify the caller-to-callee edges. Every
 `conjunctive` dependency is required. A caller's `disjunctive` edges form one
-group of alternatives; at least one must be available. Include shared failure
-domains as dependencies if you can measure their probabilities separately.
+group of alternatives; at least one must be available. If the caller needs more
+than one, such as two replicas out of three, set `quorum` on the caller:
+
+```yaml
+components:
+  - name: api
+    quorum: 2        # of its disjunctive callees
+    slo: { availability_pct: 99.99 }
+```
+
+[examples/quorum.yaml](https://github.com/Wassbdr/slacheck/blob/master/examples/quorum.yaml)
+is a complete file. Put services that fail together, in one zone or on one node
+pool, under [`common_causes`](correlated.md).
 
 ## Check and act on the result
 

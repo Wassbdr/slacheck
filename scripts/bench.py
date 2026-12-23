@@ -106,7 +106,8 @@ def oracle(case: Case) -> Result:
             works[name] = (
                 state[name]
                 and all(works[child] for child in needed)
-                and (not alternatives or any(works[child] for child in alternatives))
+                and (not alternatives or sum(works[child] for child in alternatives)
+                     >= graph.components[name].quorum)
             )
         if works[graph.entrypoint]:
             continue

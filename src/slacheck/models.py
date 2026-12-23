@@ -6,6 +6,7 @@ envelope engine, and the dashboard builder. Nothing here imports Datadog.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -84,6 +85,7 @@ class Component(BaseModel):
 
     ``sample`` keeps the raw Datadog counters (request_count / error_count) for
     traceability so a verdict can be audited back to the metrics it came from.
+    ``quorum`` is how many of its disjunctive callees must be up; only the exact check uses it.
     """
 
     name: str
@@ -91,7 +93,18 @@ class Component(BaseModel):
     slo: SloValues = Field(default_factory=SloValues)
     resources: ResourceMetrics = Field(default_factory=ResourceMetrics)
     csp_profile: CspProfile | None = None  # paper-v2: drives the safety margin γ
+    quorum: int = Field(default=1, ge=1)
     sample: dict = Field(default_factory=dict)
+
+
+def refuse_quorum(components: Iterable[Component]) -> None:
+    """The paper methods take one disjunctive callee as enough; do not let them ignore a quorum."""
+    for component in components:
+        if component.quorum > 1:
+            raise ValueError(
+                f"{component.name!r} sets quorum: {component.quorum}, which only the exact method "
+                "reads; use --method exact"
+            )
 
 
 class Envelope(BaseModel):

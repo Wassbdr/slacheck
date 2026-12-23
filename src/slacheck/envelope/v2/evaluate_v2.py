@@ -20,6 +20,7 @@ from slacheck.models import (
     ReconfigStrategy,
     SloValues,
     Verdict,
+    refuse_quorum,
 )
 
 
@@ -36,6 +37,7 @@ def evaluate_v2(
     A_commit. With a ``target``, also flags ascending (vs A_commit), descending (weighted
     thresholds), and reconfiguration faults.
     """
+    refuse_quorum(graph.components.values())
     envelope = compute_envelope_v2(graph)
     commit = compute_commit_envelope_v2(graph, kb)
     weights = structural_weights(graph)
