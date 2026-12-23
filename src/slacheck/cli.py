@@ -51,7 +51,10 @@ if TYPE_CHECKING:
     from slacheck.models import SloValues, Verdict
     from slacheck.pipeline import AnalysisResult
 
-app = typer.Typer(add_completion=False, help="Check service-level commitments.")
+app = typer.Typer(
+    add_completion=False, help="Check that an availability promise can be kept, before making it."
+)
+_MAIN, _DATADOG, _STUDY = "Check a promise", "Datadog", "Research study"
 
 
 def _print_version(show: bool) -> None:
@@ -180,7 +183,7 @@ def _render(v: Verdict, entrypoint: str, constraint: str, paper_version: str) ->
             typer.echo(f"  - {n}")
 
 
-@app.command(name="analyze")
+@app.command(name="analyze", rich_help_panel=_STUDY)
 @_one_line_errors()
 def analyze_cmd(
     entrypoint: str = typer.Option(..., "--entrypoint", "-e", help="Entrypoint service."),
@@ -238,7 +241,7 @@ def analyze_cmd(
     _render(result.verdict, result.entrypoint, result.constraint, result.paper_version)
 
 
-@app.command()
+@app.command(rich_help_panel=_DATADOG)
 @_one_line_errors()
 def publish(
     entrypoint: str = typer.Option(..., "--entrypoint", "-e"),
@@ -290,7 +293,7 @@ def publish(
     typer.secho(f"Published: {url}", fg=typer.colors.GREEN)
 
 
-@app.command()
+@app.command(rich_help_panel=_DATADOG)
 @_one_line_errors()
 def record(
     out: Path = typer.Option(_REPO_ROOT / "fixtures" / "datadog", help="Output fixtures dir."),
@@ -330,7 +333,7 @@ def record(
         )
 
 
-@app.command()
+@app.command(rich_help_panel=_DATADOG)
 def doctor() -> None:
     """Check that .env credentials + site are accepted by Datadog (no key is printed)."""
     from slacheck.config import Settings
@@ -370,7 +373,7 @@ def doctor() -> None:
         raise typer.Exit(code=1)
 
 
-@app.command(name="eval")
+@app.command(name="eval", rich_help_panel=_STUDY)
 def eval_cmd(
     dataset: Path = typer.Option(_EVAL_DATASET, help="Eval dataset dir."),
     paper_version: str = typer.Option("v2", "--paper-version", help="v1 | v2"),
@@ -399,7 +402,7 @@ def eval_cmd(
         typer.echo("")
 
 
-@app.command()
+@app.command(rich_help_panel=_MAIN)
 def check(
     topology: Path = typer.Argument(
         ..., exists=True, dir_okay=False, help="Topology or OpenSLO YAML."
@@ -691,7 +694,7 @@ def _render_independent_check(
         typer.echo("No single-service improvement can meet this target.")
 
 
-@app.command()
+@app.command(rich_help_panel=_MAIN)
 def export(
     topology: Path = typer.Argument(..., exists=True, dir_okay=False, help="Topology YAML."),
     rule_format: RuleFormat = typer.Option(..., "--format", help="Target tool."),
@@ -745,7 +748,7 @@ def export(
     typer.echo(f"Wrote {len(documents)} {rule_format.value} documents to {output}")
 
 
-@app.command("import-trace")
+@app.command("import-trace", rich_help_panel=_MAIN)
 def import_trace(
     export: Path = typer.Argument(..., exists=True, dir_okay=False, help="Saved trace or metrics."),
     source: TraceSource = typer.Option(..., "--source", help="Export format."),
@@ -765,6 +768,12 @@ def import_trace(
         ],
         "edges": [edge.model_dump() for edge in graph.edges],
     }, sort_keys=False), nl=False)
+
+
+# --help lists commands in this order: the everyday ones first.
+app.registered_commands.sort(
+    key=lambda command: (_MAIN, _DATADOG, _STUDY).index(str(command.rich_help_panel))
+)
 
 
 if __name__ == "__main__":
