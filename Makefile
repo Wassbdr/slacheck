@@ -4,7 +4,7 @@
 
 PY ?= python
 
-.PHONY: help check test lint types eval bench bench-tools bench-data bench-extended dist docs showcase figures reproduce
+.PHONY: help check test lint types eval bench bench-tools bench-data bench-faultree bench-extended dist docs showcase figures reproduce
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -32,6 +32,10 @@ bench-tools:  ## Download and verify pinned reference binaries for Linux x86-64
 
 bench-data:  ## Extract the public call graphs (downloads two Alibaba trace files, 385 MB)
 	$(PY) -m scripts.public_topologies --alibaba
+
+bench-faultree:  ## Compare with the faultree fault tree tool (installs it)
+	$(PY) -m pip install faultree==0.4.0
+	$(PY) -m scripts.bench_faultree
 
 bench-extended:  ## Public call graphs, joint repair and common-cause results
 	$(PY) -m scripts.bench_extended
