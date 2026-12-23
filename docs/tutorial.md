@@ -50,6 +50,20 @@ repairs are ranked by the increase in availability, not by engineering spend.
 Supply `--improvement-costs costs.yaml` with a mapping from service name to cost
 per percentage point to rank by estimated spend.
 
+To see which outages stop the entrypoint, alone or together, add `--cut-sets 2`
+(3 at most). This is the end of the output on `examples/quorum.yaml`:
+
+```text
+Outages that take the entrypoint down, with the chance of all at once:
+  api: 0.01%
+  db-1 + db-2: 0.0025%
+  db-1 + db-3: 0.0025%
+  db-2 + db-3: 0.0025%
+```
+
+A set is listed only if every one of its members matters. A common cause appears
+under its own name, next to the outages of its members.
+
 For CI, copy the
 [example workflow](https://github.com/Wassbdr/slacheck/blob/master/examples/workflows/availability.yml)
 to `.github/workflows/` and set the input paths. The action fails the job for an
