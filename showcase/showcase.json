@@ -56,6 +56,6 @@
     "Trace imports do not infer redundancy or local service availability.",
     "Joint repair chooses from a fixed list of availability levels."
   ],
-  "role": "Sole developer. Built during my ML research internship at Devoteam (AIOps), where it is used internally. Co-author of the accompanying research, which I presented in the ISSRE 2026 industry session.",
+  "role": "Sole developer, during an internship at Devoteam (Devoteam Research), where the tool is used internally. Co-author of the accompanying research, which was presented in the ISSRE 2026 industry session.",
   "repo": "https://github.com/Wassbdr/slacheck"
 }

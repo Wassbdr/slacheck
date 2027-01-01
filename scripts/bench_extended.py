@@ -8,7 +8,6 @@ import random
 import statistics
 from itertools import product
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import yaml
 from scripts.bench import (
@@ -16,11 +15,9 @@ from scripts.bench import (
     Case,
     Result,
     cases,
-    find_tool,
     independent,
     legacy,
     oracle,
-    run_tool,
     score,
     worksheet,
 )
@@ -199,10 +196,8 @@ def main() -> None:
     }
     if not graphs["Alibaba traces"]:
         raise SystemExit("run python -m scripts.public_topologies --alibaba first.")
-    tools = {tool: find_tool(tool) for tool in ("sloth", "pyrra", "oslo")}
     methods = {"slacheck independent": independent, "slacheck v2": legacy,
                "Hand error budget": worksheet}
-    labels = {"sloth": "Sloth", "pyrra": "Pyrra", "oslo": "OpenSLO"}
     report: dict = {"public": [], "repair": [], "correlated": correlated()}
     lines = [
         "# Public call graphs, joint repair and common causes",
@@ -216,34 +211,27 @@ def main() -> None:
         "verdict and thresholds are the closed-form product over reachable services.",
         "",
     ]
-    with TemporaryDirectory() as tmp:
-        (Path(tmp) / "rules").mkdir()
-        for name, group in datasets.items():
-            truth = [series(case) for case in group]
-            infeasible = sum(result.infeasible for result in truth)
-            lines += [f"### {name}", "",
-                      f"{graphs[name]} graphs, {len(group)} commitments, "
-                      f"{infeasible} infeasible.", "",
-                      "| Method | Recall | Precision | False positives | Thresholds matched |",
-                      "| --- | ---: | ---: | ---: | ---: |"]
-            rows = {label: [run(case) for case in group] for label, run in methods.items()}
-            for tool, executable in tools.items():
-                if executable:
-                    rows[labels[tool]] = [
-                        run_tool(tool, executable, Path(tmp), case)[0] for case in group
-                    ]
-            for label, predictions in rows.items():
-                tp, fp, matched, total = score(truth, predictions)
-                precision = f"{tp}/{tp + fp}" if tp + fp else "n/a"
-                exact = f"{matched}/{total}" if label == "slacheck independent" else "not computed"
-                lines.append(f"| {label} | {tp}/{infeasible} | {precision} | {fp} | {exact} |")
-                report["public"].append({
-                    "dataset": name, "method": label, "found": tp, "infeasible": infeasible,
-                    "false_positives": fp, "graphs": graphs[name], "commitments": len(group),
-                    "thresholds": matched if exact != "not computed" else None,
-                    "thresholds_total": total if exact != "not computed" else None,
-                })
-            lines.append("")
+    for name, group in datasets.items():
+        truth = [series(case) for case in group]
+        infeasible = sum(result.infeasible for result in truth)
+        lines += [f"### {name}", "",
+                  f"{graphs[name]} graphs, {len(group)} commitments, "
+                  f"{infeasible} infeasible.", "",
+                  "| Method | Recall | Precision | False positives | Thresholds matched |",
+                  "| --- | ---: | ---: | ---: | ---: |"]
+        rows = {label: [run(case) for case in group] for label, run in methods.items()}
+        for label, predictions in rows.items():
+            tp, fp, matched, total = score(truth, predictions)
+            precision = f"{tp}/{tp + fp}" if tp + fp else "n/a"
+            exact = f"{matched}/{total}" if label == "slacheck independent" else "not computed"
+            lines.append(f"| {label} | {tp}/{infeasible} | {precision} | {fp} | {exact} |")
+            report["public"].append({
+                "dataset": name, "method": label, "found": tp, "infeasible": infeasible,
+                "false_positives": fp, "graphs": graphs[name], "commitments": len(group),
+                "thresholds": matched if exact != "not computed" else None,
+                "thresholds_total": total if exact != "not computed" else None,
+            })
+        lines.append("")
 
     synthetic = [
         case for split, seeds in SEEDS.items() for seed in seeds for case in cases(split, seed)

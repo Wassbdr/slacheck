@@ -1,18 +1,7 @@
 # Availability benchmark
 
-After `python -m pip install -e .`, run `make bench-tools` on Linux x86-64
-to download and verify the pinned releases into `.bench-tools/`:
-
-| Tool | Linux x86-64 release |
-| --- | --- |
-| Sloth 0.11.0 | [sloth-linux-amd64](https://github.com/slok/sloth/releases/download/v0.11.0/sloth-linux-amd64) |
-| Pyrra 0.8.4 | [Linux archive](https://github.com/prometheus-community/pyrra/releases/download/v0.8.4/pyrra_0.8.4_Linux_x86_64.tar.gz) |
-| OpenSLO oslo 0.13.0 | [oslo-0.13.0-linux-amd64](https://github.com/OpenSLO/oslo/releases/download/v0.13.0/oslo-0.13.0-linux-amd64) |
-
-On another platform, put the corresponding executables `sloth`, `pyrra`,
-and `oslo` on PATH. Run `make bench` to write [results.md](results.md).
-Missing tools are marked as "not installed"; the slacheck and worksheet
-checks still run. No Prometheus server is needed.
+Run `make bench` to write [results.md](results.md) and `make bench-faultree` to
+write [faultree.md](faultree.md). No server is needed.
 
 - Development: the repository's Alibaba-inspired tree-like generator with
   occasional shared callees, seeds 11, 29 and 47.
@@ -27,13 +16,17 @@ checks still run. No Prometheus server is needed.
   the probabilities of failure with the service forced up or down, then solves
   for the minimum service availability between these endpoints.
 
-Reference commands: `sloth validate`, `pyrra generate`, and `oslo validate`.
-Each receives the 30-day entrypoint objective and a synthetic request SLI
-selector in its native format. They do not receive the graph because the
-tested manifests cannot express dependency success conditions. The benchmark
-checks that each command succeeds, including that Pyrra writes its rules.
-Acceptance is not a feasibility verdict; the score counts no infeasibility
-flags and no service thresholds. We do not compare monitoring or alerting.
+Sloth, Pyrra and OpenSLO are not scored here. They read one objective per
+service and turn it into alerts, and their files hold no call graph, so they never
+claim to answer this question. slacheck writes files for them; the tests validate
+those files with the real programs (`make bench-tools` installs pinned versions on
+Linux x86-64).
+
+[faultree](https://github.com/jmateusms/faultree) does answer the question, so it
+is the reference to compare with. The protocol was fixed before the first run: the
+same graphs, the same availabilities, a value is right within 1e-9 percentage
+points of an independent reference, five calls per graph, and no answer after 60
+seconds. The result is published whichever tool wins.
 
 The hand worksheet starts with the
 [Google SRE Workbook error budget](https://sre.google/workbook/implementing-slos/):

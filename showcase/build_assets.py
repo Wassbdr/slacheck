@@ -53,9 +53,9 @@ MEDIA = {
                                       "How availability composes along call paths and where the "
                                       "exact thresholds come from."),
     "showcase/videos/results.mp4": (25.0, "video",
-                                    "Infeasible commitments found by slacheck, a hand worksheet, "
-                                    "Sloth, Pyrra and OpenSLO, and what slacheck adds on the "
-                                    "public graphs."),
+                                    "Infeasible commitments found by slacheck, a hand worksheet "
+                                    "and slacheck v2, and what slacheck adds on the public "
+                                    "graphs."),
 }
 CAPTIONS = {
     "showcase/poster.png": "Poster with the headline benchmark result.",

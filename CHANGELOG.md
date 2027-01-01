@@ -2,6 +2,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.4.0
+
+- Add `quorum` to a component: how many of its alternative callees must answer,
+  for example two database replicas out of three. The default stays one.
+- Add `slacheck check --cut-sets N`: the smallest sets of outages, up to three at
+  once, that take the entrypoint down, with their probability.
+- Report a broken YAML file, a missing Datadog key and similar mistakes in one
+  line with exit code 2, instead of a Python traceback.
+- Group the commands in `slacheck --help` and list the everyday ones first.
+- Add `make bench-faultree`: slacheck and the faultree tool on the same graphs.
+- Stop scoring Sloth, Pyrra and OpenSLO in the benchmarks: they do not compute
+  this answer. They stay as export formats, checked with the real programs.
+- Remove `slacheck catalog`, which only printed a file name, and
+  `slacheck.envelope.dispatch`, which nothing used.
+
 ## 0.3.0
 
 - Model shared zones and other common causes with `common_causes` in the
@@ -24,6 +39,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
   DeathStarBench, Train Ticket, Sock Shop and the Alibaba traces, a joint repair
   benchmark against a hand worksheet, and a common-cause case.
 - Add `make dist`, a build and upload rehearsal that does not publish.
+- Add `slacheck --version`.
 
 ## 0.2.0
 

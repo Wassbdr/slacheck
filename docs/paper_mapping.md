@@ -1,12 +1,14 @@
 # Study to code mapping
 
-Maps the accompanying study *"What SLA Can I Commit To?"* (presented in the ISSRE 2026 industry session) to slacheck modules. **The single source of
-truth for the LaTeX manuscript is `issre_paper.tex`** (+ `refs.bib`, `figures/`); it presents *one unified
-method*: the **full method**: and uses an **ablated baseline** (series aggregation, uniform
-decomposition, no reconfiguration model) only as a comparison point in the evaluation.
+Maps the accompanying study *"What SLA Can I Commit To?"* to slacheck modules. Wassim Badraoui is a
+co-author of this research. It was presented in the ISSRE 2026 industry session. It is not a
+published paper. The `§` numbers below refer to its manuscript, which is not included here.
+
+The study presents one method, the **full method**, and compares it with an **ablated baseline**
+(series aggregation, uniform decomposition, no reconfiguration model).
 
 In the **code**, those two configurations are selectable via `--paper-version v1|v2` (default `v1`).
-This is a code flag, **not** two separate papers:
+This is a code flag, **not** two separate studies:
 
 - **v1 = the ablated baseline**: series-only aggregation, uniform decomposition. Its exact worked
   numbers are the **frozen regression contract**: never change v1 code/tests.
@@ -16,30 +18,46 @@ This is a code flag, **not** two separate papers:
 slacheck sources the topology from live Datadog (see `datadog_api_catalog.md`) and presents the
 result as a Datadog dashboard.
 
-> **Naming note.** The paper says "baseline / full method"; the code says "v1 / v2". They denote the
+> **Naming note.** The study says "baseline / full method"; the code says "v1 / v2". They denote the
 > same two configurations: v1 is simply the configuration the evaluation ablates down to. The table
-> below keeps the "v1 / v2" split because it documents the *code*; the paper's `tab:eval` is
-> regenerated verbatim by `slacheck eval --both --latex` (columns **Baseline / Full**, with the
-> Total row). Paper figures are written by `scripts/gen_figures.py` into `figures/` from the same
-> code paths as the tables (no hardcoded numbers).
+> below keeps the "v1 / v2" split because it documents the *code*. The study's fault-detection table
+> (columns **Baseline / Full**) is printed by `slacheck eval --both --latex` and pinned in
+> `tests/golden/eval_table.tex`. `scripts/gen_figures.py` writes the study's figures into `figures/`
+> (not committed).
 >
-> **Evaluation scripts (each paper number == a script's output):**
+> **Evaluation scripts (each study number is a script's output):**
 > - `gen_eval.py` / `eval/runner.py` → Table I (constructed dataset, 113/67).
 > - `case_study.py`, `multi_system_study.py` → §V-B real systems (train-ticket, Online Boutique).
 > - `gen_realistic_eval.py` (modes `window`/`indep`, position param) + `realistic_study.py` → §V-C
->   headline (89.5% vs 4.0%, Fig. detection_realistic).
+>   headline, detailed below.
 > - `sweep_study.py` → §V-C position sweep (Fig. detection_sweep): defuses the "tautology" critique.
 > - `indep_study.py` → §V-C independent-distribution rate (100% vs 89.0%, unconstructed measurement).
-> - `gamma_study.py` → §III-B safety-margin sensitivity (Fig. gamma_sensitivity, A* = 99.70%).
+> - `gamma_study.py` → §III-B safety-margin sensitivity (Fig. gamma_sensitivity: A* = 99.70% without margin, 99.58% at k=0 where
+>   the tier floors still apply).
 >
 > The live Datadog loop has been exercised end-to-end (topology discovery, live latencies, dashboard
-> publication: paper §IV); `docs/live_unblock.md` is the runbook for pointing it at another org.
+> publication: study §IV). `datadog_api_catalog.md` lists the endpoints and scopes.
+
+## Injected-fault detection rates
+
+These figures say how the two configurations behave on faults that were built into synthetic data.
+They are not production detection rates and not a comparison with other tools.
+
+- `python scripts/realistic_study.py`: on 200 synthetic topologies, the full method detects 179/200
+  faults (89.5%) and the baseline 8/200 (4.0%). Each fault is **placed between the thresholds of the
+  two methods**, and the baseline is a **uniform decomposition** of the target. The gap is therefore
+  expected by construction.
+- `python scripts/indep_study.py` draws the faults independently of both thresholds (100% vs 89.0%
+  reported by the study).
+- `slacheck eval --both`: 113/113 vs 67/113 on the constructed dataset in `fixtures/eval/`.
+
+For the current evaluation of the exact checker, see [benchmarks](../benchmarks/README.md).
 
 ---
 
 ## Part A: v1 = the ablated baseline (frozen regression contract)
 
-| Paper concept | Section | Code |
+| Study concept | Section | Code |
 |---|---|---|
 | Global-SLA / Sub-SLA, SLOs (response time, availability, cost) | §II | `models.py`: `SloValues`, `Component` |
 | Dependency graph (UI → Auth, UI → Stor) | §II | `graph/builder.py` (`nx.DiGraph`); sourced from Datadog deps |
@@ -61,7 +79,7 @@ Three components UI/Auth/Stor, each 99.9% availability → envelope `100 − 3×
 
 ---
 
-## Part B: v2 = the full method (the paper's contributions)
+## Part B: v2 = the full method (the study's contributions)
 
 | v2 (full-method) concept | Section | Code |
 |---|---|---|
@@ -75,7 +93,7 @@ Three components UI/Auth/Stor, each 99.9% availability → envelope `100 − 3×
 | Reconfiguration sustainability (state machines + KB) | §III-D | `envelope/v2/reconfig.py`; `models.ReconfigStrategy`/`KnowledgeBase` |
 | Tool input (typed-edge YAML + margins + strategies) | §IV | `fixtures/scenarios/paper_example_v2.yaml` |
 | Evaluation Table I (10 / 60 / 43) | §V-A | `src/slacheck/eval/runner.py`, `fixtures/eval/`, `slacheck eval` |
-| Version dispatch |: | `envelope/dispatch.py`, `pipeline.analyze(paper_version=…)`, `--paper-version` |
+| Version dispatch |: | `pipeline.analyze(paper_version=…)`, `--paper-version` |
 
 ### v2 worked numbers (proven in tests)
 - conjunctive availability of three 99.9% = **99.7%** (== v1); disjunctive of two 99.9% = **99.9999%**.
@@ -89,17 +107,17 @@ Three components UI/Auth/Stor, each 99.9% availability → envelope `100 − 3×
 > **Honesty note on the evaluation dataset.** `fixtures/eval/` is a **constructed** dataset
 > (written by `scripts/gen_eval.py`) that demonstrates the *mechanism* by which v2 improves on
 > v1: it is **not** an empirical benchmark over diverse real systems. The category counts (10/60/43)
-> mirror the paper. The Sub-SLO cases are diversified (varied size/metric/values) and each scenario
+> mirror the study. The Sub-SLO cases are diversified (varied size/metric/values) and each scenario
 > names the *specific* injected fault (metric + component + direction), so the harness checks the
 > right fault is detected: not just any fault of that metric. The headline result is that v2's
 > weighted decomposition closes the 3 faults uniform decomposition structurally misses.
 
 ---
 
-## Extensions beyond both papers (the internship engineering contribution)
+## Extensions beyond the study (the internship engineering contribution)
 
 1. **Live topology** from Datadog APM instead of hand-written YAML.
 2. **Critical-path extraction** (v1) / **typed-DAG projection** (v2) on a real branching topology.
-3. **Datadog dashboard** as the output surface (the papers just print to stdout).
+3. **Datadog dashboard** as the output surface (the study just prints to stdout).
 4. **Kubernetes resource enrichment** (CPU/mem/restarts per service): a live signal available even
    when APM tracing is not.

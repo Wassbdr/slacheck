@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -21,6 +23,7 @@ from typing import TYPE_CHECKING
 import typer
 import yaml
 
+from slacheck import __version__
 from slacheck.availability import (
     AvailabilityCheck,
     ServiceImprovement,
@@ -38,6 +41,7 @@ from slacheck.check_output import (
     increase,
     sarif_report,
 )
+from slacheck.cutsets import CutSet, minimal_cut_sets
 from slacheck.graph.trace_import import TraceSource
 from slacheck.interop import ERRORS, TOTAL, RuleFormat, export_rules
 from slacheck.openslo import load_openslo_target
@@ -47,11 +51,70 @@ if TYPE_CHECKING:
     from slacheck.models import SloValues, Verdict
     from slacheck.pipeline import AnalysisResult
 
-app = typer.Typer(add_completion=False, help="Check service-level commitments.")
+app = typer.Typer(
+    add_completion=False, help="Check that an availability promise can be kept, before making it."
+)
+_MAIN, _DATADOG, _STUDY = "Check a promise", "Datadog", "Research study"
 
+
+def _print_version(show: bool) -> None:
+    if show:
+        typer.echo(f"slacheck {__version__}")
+        raise typer.Exit
+
+
+@app.callback()
+def _root(
+    version: bool = typer.Option(
+        False, "--version", callback=_print_version, is_eager=True,
+        help="Show the version and exit.",
+    ),
+) -> None:
+    pass
+
+
+_CUTS_SHOWN = 20
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _REPO_EVAL = _REPO_ROOT / "fixtures" / "eval"
 _EVAL_DATASET = _REPO_EVAL if _REPO_EVAL.is_dir() else Path(__file__).parent / "eval_fixtures"
+
+
+def _reason(exc: Exception, path: Path) -> str:
+    """What to fix in an input file, without the wording of the parser."""
+    if isinstance(exc, yaml.MarkedYAMLError) and exc.problem_mark is not None:
+        return f"fix the YAML syntax in {path}, line {exc.problem_mark.line + 1}."
+    if isinstance(exc, json.JSONDecodeError):
+        return f"{path} is not valid JSON, see line {exc.lineno}. Export the trace as JSON."
+    if isinstance(exc, (UnicodeDecodeError, yaml.YAMLError)):
+        return f"{path} is not a UTF-8 text file."
+    if isinstance(exc, KeyError):
+        return f"add {exc} to {path}."
+    if isinstance(exc, TypeError):
+        return f"set entrypoint, components and edges in {path}."
+    return str(exc)
+
+
+@contextmanager
+def _one_line_errors() -> Iterator[None]:
+    """Missing keys, unreachable servers and bad files end in one line and exit code 2."""
+    try:
+        yield
+    except (typer.Exit, typer.Abort):
+        raise
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").split(".")[0] != "datadog_api_client":
+            raise
+        message = 'install the Datadog client: pip install "slacheck[datadog]"'
+    except (RuntimeError, ValueError, OSError, yaml.YAMLError) as exc:
+        message = " ".join(str(exc).split())
+    except Exception as exc:
+        if type(exc).__module__.partition(".")[0] not in ("datadog_api_client", "urllib3"):
+            raise
+        message = f"the Datadog request failed: {' '.join(str(exc).split())[:300]}"
+    else:
+        return
+    typer.secho(f"Error: {message}", fg=typer.colors.RED, err=True)
+    raise typer.Exit(code=2)
 
 
 def _apply_cost_overrides(result: AnalysisResult, path_file: Path | None) -> None:
@@ -120,7 +183,8 @@ def _render(v: Verdict, entrypoint: str, constraint: str, paper_version: str) ->
             typer.echo(f"  - {n}")
 
 
-@app.command(name="analyze")
+@app.command(name="analyze", rich_help_panel=_STUDY)
+@_one_line_errors()
 def analyze_cmd(
     entrypoint: str = typer.Option(..., "--entrypoint", "-e", help="Entrypoint service."),
     constraint: str = typer.Option("latency", "--constraint", "-c", help="latency | availability"),
@@ -177,7 +241,8 @@ def analyze_cmd(
     _render(result.verdict, result.entrypoint, result.constraint, result.paper_version)
 
 
-@app.command()
+@app.command(rich_help_panel=_DATADOG)
+@_one_line_errors()
 def publish(
     entrypoint: str = typer.Option(..., "--entrypoint", "-e"),
     constraint: str = typer.Option("latency", "--constraint", "-c"),
@@ -228,7 +293,8 @@ def publish(
     typer.secho(f"Published: {url}", fg=typer.colors.GREEN)
 
 
-@app.command()
+@app.command(rich_help_panel=_DATADOG)
+@_one_line_errors()
 def record(
     out: Path = typer.Option(_REPO_ROOT / "fixtures" / "datadog", help="Output fixtures dir."),
 ) -> None:
@@ -262,12 +328,12 @@ def record(
     if failed:
         typer.secho(
             "Some endpoints were denied: grant the app key the scopes in "
-            "docs/datadog_api_catalog.md ('Access checklist') and re-run.",
+            "docs/datadog_api_catalog.md ('Required app-key scopes') and re-run.",
             fg=typer.colors.YELLOW,
         )
 
 
-@app.command()
+@app.command(rich_help_panel=_DATADOG)
 def doctor() -> None:
     """Check that .env credentials + site are accepted by Datadog (no key is printed)."""
     from slacheck.config import Settings
@@ -307,14 +373,14 @@ def doctor() -> None:
         raise typer.Exit(code=1)
 
 
-@app.command(name="eval")
+@app.command(name="eval", rich_help_panel=_STUDY)
 def eval_cmd(
     dataset: Path = typer.Option(_EVAL_DATASET, help="Eval dataset dir."),
     paper_version: str = typer.Option("v2", "--paper-version", help="v1 | v2"),
     both: bool = typer.Option(False, help="Show v1 and v2 side by side."),
     latex: bool = typer.Option(False, help="Emit a paper-ready LaTeX table (v1 vs v2)."),
 ) -> None:
-    """Reproduce the paper's fault-detection Table I for v1 and/or v2."""
+    """Reproduce the study's fault-detection table for v1 and/or v2."""
     from slacheck.eval.runner import format_latex, format_table, run_eval
 
     if not any(dataset.glob("*/*.yaml")):
@@ -336,7 +402,7 @@ def eval_cmd(
         typer.echo("")
 
 
-@app.command()
+@app.command(rich_help_panel=_MAIN)
 def check(
     topology: Path = typer.Argument(
         ..., exists=True, dir_okay=False, help="Topology or OpenSLO YAML."
@@ -369,6 +435,10 @@ def check(
     want_joint: bool = typer.Option(
         False, "--joint-repair", help="Also report a least-cost repair across several services."
     ),
+    cut_size: int | None = typer.Option(
+        None, "--cut-sets", min=1, max=3,
+        help="Also list the outages, up to this many at once, that take the entrypoint down."
+    ),
 ) -> None:
     """Check a declared topology, or an OpenSLO availability target with --graph.
 
@@ -386,6 +456,8 @@ def check(
         raise typer.BadParameter("--improvement-costs requires the exact method.")
     if want_joint and not exact:
         raise typer.BadParameter("--joint-repair requires the exact method.")
+    if cut_size is not None and not exact:
+        raise typer.BadParameter("--cut-sets requires the exact method.")
     if exact:
         if max_latency_ms is not None or max_cost_eur_h is not None:
             raise typer.BadParameter("The exact method checks only availability; use --method v2.")
@@ -404,18 +476,23 @@ def check(
                 joint_repair(graph, goal_pct, costs)
                 if want_joint and not result.feasible else None
             )
+            cuts = None if cut_size is None else minimal_cut_sets(graph, cut_size)
         except (ValueError, OSError, yaml.YAMLError) as exc:
-            raise typer.BadParameter(str(exc)) from exc
+            raise typer.BadParameter(_reason(exc, graph_file or topology)) from exc
         if output_format is OutputFormat.text:
             _render_independent_check(result, repairs, precision)
             if want_joint and not result.feasible:
                 _render_joint_repair(joint, precision)
+            if cuts is not None:
+                _render_cut_sets(cuts, cut_size)
         elif output_format is OutputFormat.json:
             report = {"model": "independent", **asdict(result), "improvements": [
                 asdict(repair) for repair in repairs
             ]}
             if want_joint:
                 report["joint_repair"] = None if joint is None else asdict(joint)
+            if cuts is not None:
+                report["cut_sets"] = [asdict(cut) for cut in cuts]
             _write_check_json(graph.entrypoint, result.feasible, [report])
         else:
             findings = (
@@ -444,7 +521,8 @@ def check(
             )
     except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError) as exc:
         raise typer.BadParameter(
-            f"Could not load check input: {exc}. See examples/shop.yaml for the topology format."
+            f"Could not load check input: {_reason(exc, graph_file or topology).rstrip('.')}. "
+            "See examples/shop.yaml for the topology format."
         ) from exc
     overrides = {
         "availability_pct": slo,
@@ -536,6 +614,17 @@ def _meets(achievable_pct: float, target_pct: float) -> bool:
     return (100 - achievable_pct) / 100 <= budget + 8 * math.ulp(budget)
 
 
+def _render_cut_sets(cuts: list[CutSet], max_size: int | None) -> None:
+    if not cuts:
+        typer.echo(f"No set of {max_size} outages or fewer takes the entrypoint down.")
+        return
+    typer.echo("Outages that take the entrypoint down, with the chance of all at once:")
+    for cut in cuts[:_CUTS_SHOWN]:
+        typer.echo(f"  {' + '.join(cut.members)}: {100 * cut.probability:.3g}%")
+    if len(cuts) > _CUTS_SHOWN:
+        typer.echo(f"  and {len(cuts) - _CUTS_SHOWN} less likely; --format json lists them all")
+
+
 def _render_joint_repair(repair: Repair | None, precision: int = PRECISION) -> None:
     if repair is None:
         typer.echo("No joint repair from the listed levels can meet this target.")
@@ -605,7 +694,7 @@ def _render_independent_check(
         typer.echo("No single-service improvement can meet this target.")
 
 
-@app.command()
+@app.command(rich_help_panel=_MAIN)
 def export(
     topology: Path = typer.Argument(..., exists=True, dir_okay=False, help="Topology YAML."),
     rule_format: RuleFormat = typer.Option(..., "--format", help="Target tool."),
@@ -652,14 +741,14 @@ def export(
             graph, result, rule_format, total_query, error_query, window, namespace,
         )
     except (ValueError, KeyError, IndexError, OSError, yaml.YAMLError) as exc:
-        raise typer.BadParameter(str(exc)) from exc
+        raise typer.BadParameter(_reason(exc, topology)) from exc
     output.mkdir(parents=True, exist_ok=True)
     for name, document in documents.items():
         (output / name).write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
     typer.echo(f"Wrote {len(documents)} {rule_format.value} documents to {output}")
 
 
-@app.command("import-trace")
+@app.command("import-trace", rich_help_panel=_MAIN)
 def import_trace(
     export: Path = typer.Argument(..., exists=True, dir_okay=False, help="Saved trace or metrics."),
     source: TraceSource = typer.Option(..., "--source", help="Export format."),
@@ -671,7 +760,7 @@ def import_trace(
     try:
         graph = load_trace_graph(export, source, entrypoint)
     except (OSError, ValueError) as exc:
-        raise typer.BadParameter(str(exc)) from exc
+        raise typer.BadParameter(_reason(exc, export)) from exc
     typer.echo(yaml.safe_dump({
         "entrypoint": graph.entrypoint,
         "components": [
@@ -681,10 +770,10 @@ def import_trace(
     }, sort_keys=False), nl=False)
 
 
-@app.command()
-def catalog() -> None:
-    """Where to read what Datadog exposes for slacheck."""
-    typer.echo("See docs/datadog_api_catalog.md: endpoints, metric→SLO conversions, and gaps.")
+# --help lists commands in this order: the everyday ones first.
+app.registered_commands.sort(
+    key=lambda command: (_MAIN, _DATADOG, _STUDY).index(str(command.rich_help_panel))
+)
 
 
 if __name__ == "__main__":

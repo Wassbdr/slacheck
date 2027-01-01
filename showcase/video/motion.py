@@ -375,12 +375,12 @@ class Explainer(Branded):
 
         # 8. Headline result.
         bench = benchmark()
-        best, tools = bench.scores["slacheck independent"], bench.scores["Sloth"]
+        best, sheet = bench.scores["slacheck independent"], bench.scores["Hand error budget"]
         self.end_card(
             f"{best.found}/{best.infeasible} infeasible commitments found",
             [f"{best.false_positives} false positives, "
              f"{best.thresholds}/{best.thresholds_total} exact thresholds",
-             f"Sloth, Pyrra and OpenSLO oslo: {tools.found}/{tools.infeasible}",
+             f"Hand worksheet: {sheet.false_positives} false positives",
              f"{bench.graphs} seeded graphs, checked against exhaustive enumeration"],
             "make bench", 5.0,
         )
@@ -396,12 +396,12 @@ class Results(Branded):
             score[0] += entry["found"]
             score[1] += entry["infeasible"]
             score[2] += entry["false_positives"]
-        methods = ["slacheck independent", "Hand error budget", "Sloth", "Pyrra", "OpenSLO"]
+        methods = ["slacheck independent", "Hand error budget", "slacheck v2"]
 
         title = sans("Infeasible commitments found", 44, weight="SEMIBOLD")
         title.to_corner(UP + LEFT, buff=0.7)
         setup = mono(f"make bench: {bench.graphs} synthetic graphs, "
-                     f"{bench.scores['Sloth'].infeasible} infeasible", 24, MUTED)
+                     f"{bench.scores['slacheck v2'].infeasible} infeasible", 24, MUTED)
         setup.next_to(title, DOWN, aligned_edge=LEFT, buff=0.25)
         self.play(FadeIn(title, shift=0.15 * UP), FadeIn(setup), run_time=0.8)
 
@@ -421,7 +421,7 @@ class Results(Branded):
                 bar = Rectangle(width=max(width, 0.01), height=0.62, color=color, fill_opacity=1,
                                 stroke_width=0).move_to((left, y, 0), aligned_edge=LEFT)
                 text = f"{found}/{total}" + (
-                    f", {false} false positives" if name in methods[:2] else "")
+                    f", {false} false positives" if found else "")
                 note = mono(text, 24, INK if found else BAD)
                 note.move_to((left + 0.25, y, 0), aligned_edge=LEFT)
                 if found:
@@ -441,12 +441,12 @@ class Results(Branded):
             if bar is not None:
                 self.play(GrowFromEdge(bar, LEFT), run_time=0.7)
             self.play(FadeIn(note), run_time=0.3)
-        line = self.caption("Sloth, Pyrra and OpenSLO check one objective at a time")
+        line = self.caption("Only the exact check finds them all without a false alarm")
         self.wait(3.0)
 
         graphs = sum({e["dataset"]: e["graphs"] for e in extended["public"]}.values())
         setup2 = mono(f"make bench-extended: {graphs} public call graphs, "
-                      f"{public['Sloth'][1]} infeasible", 24, MUTED).move_to(setup, aligned_edge=LEFT)
+                      f"{public['slacheck v2'][1]} infeasible", 24, MUTED).move_to(setup, aligned_edge=LEFT)
         shown = VGroup(static, *[b for b in bars if b is not None], *notes)
         static2, bars2, notes2 = chart({name: tuple(public[name]) for name in methods})
         self.play(FadeOut(shown), Transform(setup, setup2), run_time=0.7)
@@ -455,7 +455,7 @@ class Results(Branded):
             if bar is not None:
                 self.play(GrowFromEdge(bar, LEFT), run_time=0.6)
             self.play(FadeIn(note), run_time=0.25)
-        line = self.caption("Sloth, Pyrra and oslo still check one objective at a time", line)
+        line = self.caption("When every call is required, a worksheet finds them too", line)
         self.wait(3.0)
 
         # The worksheet matches the recall here, so show what the exact checker adds.

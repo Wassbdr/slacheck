@@ -41,16 +41,19 @@ def _availability(value: Any, key: str) -> float | None:
     raise ValueError(f"set {key} to an availability percentage.")
 
 
-def load_check_input(path: Path) -> tuple[AvailabilityTopology, float | None]:
-    with path.open(encoding="utf-8") as source:
+def load_check_input(path: str | Path) -> tuple[AvailabilityTopology, float | None]:
+    with Path(path).open(encoding="utf-8") as source:
         raw = _mapping(yaml.load(source, Loader=_LOADER), "the topology")
     entrypoint = _name(raw.get("entrypoint"), "entrypoint")
     availability = {}
+    quorum = {}
     for item in _list(raw.get("components"), "components"):
         component = _mapping(item, "each component")
         name = _name(component.get("name"), "component.name")
         if name in availability:
             raise ValueError(f"declare service {name!r} only once.")
+        if component.get("quorum") is not None:
+            quorum[name] = component["quorum"]
         slo = _mapping(component.get("slo", {}), f"{name}.slo")
         availability[name] = _availability(slo.get("availability_pct"), f"{name}.availability_pct")
     edges = []
@@ -80,6 +83,6 @@ def load_check_input(path: Path) -> tuple[AvailabilityTopology, float | None]:
     target = raw.get("global_target")
     value = None if target is None else _mapping(target, "global_target").get("availability_pct")
     return (
-        AvailabilityTopology(entrypoint, availability, edges, tuple(causes)),
+        AvailabilityTopology(entrypoint, availability, edges, tuple(causes), quorum),
         _availability(value, "target"),
     )

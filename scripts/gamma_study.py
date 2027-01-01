@@ -13,7 +13,7 @@ Reproduce offline (no credentials):
 
 from __future__ import annotations
 
-from slacheck.envelope.v2.aggregate_v2 import compute_commit_envelope_v2
+from slacheck.envelope.v2.aggregate_v2 import compute_commit_envelope_v2, compute_envelope_v2
 from slacheck.models import (
     Component,
     CspProfile,
@@ -70,7 +70,8 @@ def main() -> None:
     print(f"{'k':>5}{'A_commit avail (%)':>22}")
     for k, a in zip(ks, avail, strict=True):
         print(f"{k:>5.1f}{a:>22.4f}")
-    print(f"\nA* (k=0, no margin) = {avail[0]:.4f}% ; "
+    a_star = compute_envelope_v2(_graph()).availability_pct
+    print(f"\nA* (no margin) = {a_star:.4f}% ; at k=0 (tier floors only) = {avail[0]:.4f}% ; "
           f"at k=2 (95% coverage) = {avail[KS.index(2.0)]:.4f}%")
 
 

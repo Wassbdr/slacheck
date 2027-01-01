@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import platform
 import random
-import shutil
 import statistics
 import subprocess
 import sys
@@ -19,7 +18,6 @@ from time import perf_counter
 from typing import TypeVar
 
 import yaml
-from scripts.bench_tools import TOOL_DIR
 from scripts.gen_realistic_eval import _build_topology, _sample_size
 
 from slacheck.availability import check_availability
@@ -34,6 +32,7 @@ SEEDS = {"development": (11, 29, 47), "held-out": (101, 131, 167)}
 class Result:
     infeasible: bool
     thresholds: dict[str, float | None] | None = None
+    failure: float | None = None  # of the entrypoint; only the oracle reports it
 
 
 @dataclass
@@ -106,7 +105,8 @@ def oracle(case: Case) -> Result:
             works[name] = (
                 state[name]
                 and all(works[child] for child in needed)
-                and (not alternatives or any(works[child] for child in alternatives))
+                and (not alternatives or sum(works[child] for child in alternatives)
+                     >= graph.components[name].quorum)
             )
         if works[graph.entrypoint]:
             continue
@@ -130,7 +130,7 @@ def oracle(case: Case) -> Result:
             thresholds[name] = 0.0
         else:
             thresholds[name] = 100 * (down - budget) / (down - up)
-    return Result(math.fsum(failed) > budget, thresholds)
+    return Result(math.fsum(failed) > budget, thresholds, math.fsum(failed))
 
 
 def availability(graph: DependencyGraph, name: str) -> float:
@@ -192,86 +192,10 @@ def worksheet(case: Case) -> Result:
     return Result(errors > 100 - case.target)
 
 
-def documents(case: Case) -> dict[str, dict]:
-    service = case.name
-    total = f'http_requests_total{{service="{service}"}}'
-    errors = f'http_requests_total{{service="{service}",code=~"5.."}}'
-    return {
-        "sloth": {
-            "version": "prometheus/v1",
-            "service": service,
-            "slos": [{
-                "name": "availability",
-                "objective": case.target,
-                "sli": {"events": {
-                    "error_query": f"sum(rate({errors}[{{{{.window}}}}]))",
-                    "total_query": f"sum(rate({total}[{{{{.window}}}}]))",
-                }},
-                "alerting": {"name": "Availability"},
-            }],
-        },
-        "pyrra": {
-            "apiVersion": "pyrra.dev/v1alpha1",
-            "kind": "ServiceLevelObjective",
-            "metadata": {"name": service, "namespace": "default"},
-            "spec": {
-                "target": str(case.target),
-                "window": "30d",
-                "indicator": {"ratio": {
-                    "errors": {"metric": errors}, "total": {"metric": total},
-                }},
-            },
-        },
-        "oslo": {
-            "apiVersion": "openslo/v1",
-            "kind": "SLO",
-            "metadata": {"name": service},
-            "spec": {
-                "service": service,
-                "indicator": {
-                    "metadata": {"name": f"{service}-sli"},
-                    "spec": {"ratioMetric": {
-                        "counter": True,
-                        "bad": {"metricSource": {"type": "Prometheus", "spec": {"query": errors}}},
-                        "total": {"metricSource": {"type": "Prometheus", "spec": {"query": total}}},
-                    }},
-                },
-                "timeWindow": [{"duration": "30d", "isRolling": True}],
-                "budgetingMethod": "Occurrences",
-                "objectives": [{"target": case.target / 100}],
-            },
-        },
-    }
-
-
 def timed(fn: Callable[[], T]) -> tuple[T, float]:
     start = perf_counter()
     result = fn()
     return result, 1000 * (perf_counter() - start)
-
-
-def find_tool(tool: str) -> str | None:
-    return shutil.which(str(TOOL_DIR / tool)) or shutil.which(tool)
-
-
-def run_tool(tool: str, executable: str, root: Path, case: Case) -> tuple[Result, float]:
-    path = root / f"{tool}-{case.name}.yaml"
-    path.write_text(yaml.safe_dump(documents(case)[tool]))
-    out = root / "rules"
-    output = out / path.name
-    commands = {
-        "sloth": ["validate", "-i", str(path)],
-        "pyrra": ["generate", f"--config-files={path}", f"--prometheus-folder={out}"],
-        "oslo": ["validate", "-f", str(path)],
-    }
-    if tool == "pyrra":
-        output.unlink(missing_ok=True)
-    run, ms = timed(lambda: subprocess.run(
-        [executable, *commands[tool]], capture_output=True, text=True, timeout=30, check=False,
-    ))
-    if run.returncode or (tool == "pyrra" and not output.is_file()):
-        raise SystemExit(f"{tool} failed on {case.name}:\n{run.stdout}{run.stderr}")
-    return Result(False), ms
 
 
 def score(truth: Sequence[Result], predictions: Sequence[Result]) -> tuple[int, int, int, int]:
@@ -311,11 +235,8 @@ def main() -> None:
         "slacheck v2": legacy,
         "Hand error budget": worksheet,
     }
-    tools = {"Sloth": "sloth", "Pyrra": "pyrra", "OpenSLO": "oslo"}
-    missing = set()
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "rules").mkdir()
         predictions = {name: [fn(case) for case in series] for name, fn in methods.items()}
         timings = {
             name: [[timed(partial(fn, case))[1] for _ in range(7)] for case in big]
@@ -324,19 +245,6 @@ def main() -> None:
         timings["slacheck independent CLI"] = [
             [cli_time(root, case, independent(case)) for _ in range(7)] for case in big
         ]
-        for name, tool in tools.items():
-            executable = find_tool(tool)
-            if executable is None:
-                missing.add(name)
-                print(f"{name} ({tool}): not installed", file=sys.stderr)
-                continue
-            predictions[name] = [
-                run_tool(tool, executable, root, case)[0] for case in series
-            ]
-            timings[name] = [
-                [run_tool(tool, executable, root, case)[1] for _ in range(7)]
-                for case in big
-            ]
 
     lines = [
         "# Availability commitment benchmark", "",
@@ -363,9 +271,6 @@ def main() -> None:
             precision = f"{tp}/{tp + fp}" if tp + fp else "n/a"
             thresholds = f"{matched}/{total}" if total else "not computed"
             lines.append(f"| {name} | {tp}/{positives} | {precision} | {fp} | {thresholds} |")
-        for name in tools:
-            if name in missing:
-                lines.append(f"| {name} | not installed | | | |")
         lines.append("")
         for name in methods:
             misses = [
@@ -379,10 +284,8 @@ def main() -> None:
     lines.extend([
         "## Runtime", "",
         "Milliseconds for 200 services, seven serial samples per graph. Python methods run",
-        "in process on parsed inputs. CLI timings include process start and YAML reading,",
-        "plus threshold output for slacheck or validation or rule generation for references.",
-        "Reference manifests carry the same root objective and an SLI selector,",
-        "not the graph or service availabilities.", "",
+        "in process on parsed inputs. The CLI timing includes process start, YAML reading and",
+        "threshold output.", "",
         "| Method | Execution | Development median / max | Held-out median / max |",
         "| --- | --- | ---: | ---: |",
     ])
@@ -390,9 +293,6 @@ def main() -> None:
         formatted = [f"{statistics.median(values):.2f} / {max(values):.2f}" for values in samples]
         execution = "In process" if name in methods else "CLI"
         lines.append(f"| {name} | {execution} | {' | '.join(formatted)} |")
-    for name in tools:
-        if name in missing:
-            lines.append(f"| {name} | CLI | not installed | not installed |")
     baseline = score(truth, predictions["slacheck v2"])
     current = score(truth, predictions["slacheck independent"])
     positives = sum(item.infeasible for item in truth)

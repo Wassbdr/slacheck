@@ -328,6 +328,4 @@ def apply_repair(topology: AvailabilityTopology, repair: Repair) -> Availability
     availability = dict(topology.availability)
     for change in repair.changes:
         availability[change.service] = change.required_pct
-    return AvailabilityTopology(
-        topology.entrypoint, availability, topology.edges, topology.common_causes,
-    )
+    return replace(topology, availability=availability)
