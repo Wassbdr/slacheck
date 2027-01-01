@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+
+# Typer forces colours when GITHUB_ACTIONS is set, which splits the messages the tests read.
+# It reads this variable at import time, so it must be set before slacheck is imported.
+os.environ["_TYPER_FORCE_DISABLE_TERMINAL"] = "1"
 
 import pytest
 import yaml
